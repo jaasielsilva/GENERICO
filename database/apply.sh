@@ -16,7 +16,8 @@ DB_USER="${DB_USER:-sa}"
 
 SCRIPTS_DIR="$(cd "$(dirname "$0")/scripts" && pwd)"
 SQLCMD="/opt/mssql-tools18/bin/sqlcmd"
-run()   { "$SQLCMD" -C -b -S "$DB_HOST" -U "$DB_USER" -P "$DB_PASSWORD" "$@"; }
+# -I = QUOTED_IDENTIFIER ON (obrigatorio para indices filtrados; o sqlcmd o desliga por padrao).
+run()   { "$SQLCMD" -C -I -b -S "$DB_HOST" -U "$DB_USER" -P "$DB_PASSWORD" "$@"; }
 query() { run -d "$DB_NAME" -h -1 -W -Q "SET NOCOUNT ON; $1" | tr -d '\r' | head -n1; }
 
 echo "Aguardando SQL Server em $DB_HOST..."
