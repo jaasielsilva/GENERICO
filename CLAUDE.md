@@ -54,6 +54,7 @@ cd frontend && npx ng test --watch=false && npx ng build
 - Guard e `roles` do menu são só UX; a autorização real é do backend.
 - Tema/cores em `src/styles.scss`. Padrão visual: componentes Angular Material, tokens `--mat-sys-*`, sem cor hardcoded. Classes globais de formulário: `.form-stack`, `.form-error`, `.form-success`, `.form-submit`, `.form-links`.
 - Não reative a otimização `inlineCritical` do build: ela injeta script inline e quebra a CSP do nginx.
+- **CSP com nonce:** o nginx injeta `ngCspNonce="$request_id"` no `<app-root>` e o mesmo valor no cabeçalho CSP (`frontend/nginx/`). Sem isso os estilos dos componentes são bloqueados e a tela abre sem estilo.
 
 ## Ambiente e armadilhas conhecidas
 - Docker 29+: o Testcontainers precisa de `docker.api.version` (já fixado no `pom.xml`).
