@@ -1,0 +1,242 @@
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  container-type: inline-size;
+}
+
+.controles,
+.setores {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.controles {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.setores {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cena {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+}
+
+.quadro {
+  flex: 1 1 auto;
+  min-height: 330px;
+  overflow: hidden;
+  background: #6f9a45;
+  border-radius: 8px;
+
+  svg {
+    display: block;
+    overflow: visible;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+// ---- Resumo sobre o desenho, a direita ----
+.resumo {
+  position: absolute;
+  top: 12px;
+  right: 8px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 19%;
+  min-width: 128px;
+  padding: 8px 10px;
+  background: var(--mat-sys-surface);
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 30%);
+
+  h3 {
+    margin: 0 0 4px;
+    font-size: 14px;
+  }
+
+  p {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 3px 0;
+    font-size: 13px;
+  }
+
+  strong {
+    font-size: 18px;
+  }
+
+  span {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  small {
+    text-align: center;
+    font-weight: 600;
+  }
+}
+
+.dot {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.dot--free {
+  background: var(--pp-green);
+}
+.dot--occ {
+  background: var(--pp-red);
+}
+.dot--res {
+  background: var(--pp-yellow);
+}
+
+.donut {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  margin: 8px auto 4px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--pp-green) calc(var(--pct) * 1%),
+    var(--mat-sys-surface-container-high) 0
+  );
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 12px;
+    background: var(--mat-sys-surface);
+    border-radius: 50%;
+  }
+
+  span {
+    position: relative;
+    z-index: 1;
+    font:
+      700 20px Inter,
+      Roboto,
+      sans-serif;
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+// ---- Cores da ilustracao (iguais nos temas claro e escuro, como uma foto) ----
+.grama {
+  fill: #6f9a45;
+}
+.calcada {
+  fill: #c9ccd1;
+}
+.asfalto {
+  fill: #4a4e55;
+}
+.predio {
+  fill: #e6e8ec;
+}
+.predio-sombra,
+.sombra {
+  fill: rgb(0 0 0 / 30%);
+}
+.placa {
+  fill: var(--pp-blue);
+}
+.placa-letra {
+  fill: #fff;
+  font:
+    800 30px Inter,
+    Roboto,
+    sans-serif;
+  text-anchor: middle;
+}
+.poste {
+  fill: #e8b33a;
+}
+.cancela {
+  fill: #fff;
+}
+.cancela-listra {
+  stroke: var(--pp-red);
+  stroke-width: 8;
+}
+.faixa,
+.seta {
+  fill: #eef0f3;
+}
+.eixo {
+  fill: none;
+  stroke: #e9c85a;
+  stroke-width: 2;
+  stroke-dasharray: 14 12;
+}
+.copa {
+  fill: #3f7a2c;
+}
+.copa-luz {
+  fill: #5c9a3c;
+}
+
+.demarcacao {
+  fill: transparent;
+  stroke: #e9ebee;
+  stroke-width: 1.5;
+}
+.retrovisor {
+  fill: #2b2f36;
+}
+.vidro {
+  fill: #20303f;
+}
+.teto {
+  fill: rgb(255 255 255 / 22%);
+}
+.farol {
+  stroke: #fff6c2;
+  stroke-width: 2.5;
+}
+
+.vaga--livre {
+  color: #25b866;
+}
+.vaga--ocupada {
+  color: var(--pp-red);
+}
+.vaga--reservada {
+  color: var(--pp-yellow);
+}
+
+// Cartao estreito: o resumo vai para baixo do desenho.
+@container (max-width: 620px) {
+  .cena {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .quadro {
+    min-height: 0;
+    aspect-ratio: 660 / 440;
+  }
+
+  .resumo {
+    position: static;
+    width: auto;
+    box-shadow: none;
+    border: 1px solid var(--mat-sys-outline-variant);
+  }
+}

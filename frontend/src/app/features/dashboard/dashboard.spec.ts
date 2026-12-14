@@ -34,6 +34,35 @@ describe('Dashboard', () => {
     http.verify();
   });
 
+  it('desenha o patio de um estacionamento por vez, em setores de 36 vagas', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    const vaga = (id: number, empresaId: number, status: string) => ({ id, empresaId, codigo: 'V' + id, status });
+    const centro = Array.from({ length: 40 }, (_, i) => vaga(i + 1, 1, i < 30 ? 'OCUPADA' : 'LIVRE'));
+
+    http.expectOne((r) => r.url === '/api/v1/dashboard').flush(DADOS);
+    http.expectOne('/api/v1/vagas').flush({ resumo: {}, vagas: [...centro, vaga(100, 2, 'RESERVADA')] });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const escolher = el.querySelector<HTMLSelectElement>('app-patio-mapa select')!;
+
+    // Ordem alfabetica: "Empresa 2" (sem nome no painel) vem antes de "Estacionamento Centro".
+    expect(el.querySelectorAll('app-patio-mapa .vaga').length).toBe(1);
+    expect(el.querySelectorAll('app-patio-mapa .vaga--reservada').length).toBe(1);
+
+    escolher.value = '1';
+    escolher.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.querySelectorAll('app-patio-mapa .vaga').length).toBe(36);
+    expect(el.textContent).toContain('Setor 1 de 2');
+
+    el.querySelector<HTMLButtonElement>('[aria-label="Próximo setor"]')!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('app-patio-mapa .vaga').length).toBe(4);
+  });
+
   it('mostra erro amigavel quando a API falha', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const http = TestBed.inject(HttpTestingController);

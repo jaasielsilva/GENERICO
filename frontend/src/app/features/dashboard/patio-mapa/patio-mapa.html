@@ -1,0 +1,117 @@
+@if (patio(); as p) {
+  <div class="controles">
+    <select
+      class="pp-input"
+      aria-label="Estacionamento"
+      (change)="escolher($any($event.target).value)"
+    >
+      @for (o of patios(); track o.empresaId) {
+        <option [value]="o.empresaId" [selected]="o.empresaId === p.empresaId">{{ o.nome }}</option>
+      }
+    </select>
+    @if (totalSetores() > 1) {
+      <div class="setores">
+        <button
+          type="button"
+          class="pp-btn pp-btn--ghost pp-btn--small"
+          aria-label="Setor anterior"
+          [disabled]="setor() === 0"
+          (click)="irPara(setor() - 1)"
+        >
+          ‹
+        </button>
+        <span>Setor {{ setor() + 1 }} de {{ totalSetores() }}</span>
+        <button
+          type="button"
+          class="pp-btn pp-btn--ghost pp-btn--small"
+          aria-label="Próximo setor"
+          [disabled]="setor() === totalSetores() - 1"
+          (click)="irPara(setor() + 1)"
+        >
+          ›
+        </button>
+      </div>
+    }
+  </div>
+
+  <div class="cena">
+    <div class="quadro">
+      <svg
+        viewBox="0 0 810 440"
+        preserveAspectRatio="xMidYMid meet"
+        role="img"
+        [attr.aria-label]="p.nome + ': ' + p.ocupadas + ' vagas ocupadas de ' + p.vagas.length"
+      >
+        <defs>
+          <!-- Carro visto de cima; a lataria usa a cor definida em cada vaga. -->
+          <g id="pp-carro">
+            <rect class="sombra" x="3" y="3" width="24" height="52" rx="9" />
+            <rect class="retrovisor" x="-2" y="17" width="28" height="4" rx="2" />
+            <rect fill="currentColor" width="24" height="52" rx="9" />
+            <path class="vidro" d="M4 15 Q12 10 20 15 L18 22 L6 22 Z" />
+            <rect class="teto" x="5" y="23" width="14" height="14" rx="3" />
+            <path class="vidro" d="M6 39 L18 39 L19 44 Q12 47 5 44 Z" />
+            <path class="farol" d="M4 3 h4 M16 3 h4" />
+          </g>
+        </defs>
+
+        <!-- gramado maior que o desenho: preenche as sobras quando o cartao e mais alto -->
+        <rect class="grama" x="-400" y="-400" width="1610" height="1240" />
+        <rect class="calcada" x="106" y="28" width="534" height="384" rx="34" />
+        <rect class="asfalto" x="114" y="36" width="518" height="368" rx="28" />
+        <rect class="asfalto" x="0" y="208" width="130" height="100" />
+
+        <!-- guarita, cancela e faixa de pedestres -->
+        <rect class="predio-sombra" x="30" y="70" width="86" height="112" rx="6" />
+        <rect class="predio" x="24" y="62" width="86" height="112" rx="6" />
+        <rect class="placa" x="46" y="96" width="42" height="42" rx="7" />
+        <text class="placa-letra" x="67" y="128">P</text>
+        <rect class="poste" x="34" y="186" width="14" height="26" rx="3" />
+        <rect class="cancela" x="44" y="192" width="98" height="8" rx="3" />
+        <path class="cancela-listra" d="M60 196 h14 M90 196 h14 M120 196 h14" />
+        @for (i of [0, 1, 2, 3, 4]; track i) {
+          <rect class="faixa" x="120" [attr.y]="216 + i * 18" width="32" height="9" />
+        }
+        <path class="eixo" d="M6 258 H108" />
+
+        <!-- sentido de circulacao -->
+        <path class="seta" d="M352 44 h44 v-7 l22 12 -22 12 v-7 h-44 z" />
+        <path class="seta" d="M418 391 h-44 v-7 l-22 12 22 12 v-7 h44 z" />
+        <path class="eixo" d="M180 157 H600 M180 282 H600" />
+
+        @for (i of posicoes(); track i.vaga.id) {
+          <g [class]="'vaga vaga--' + i.vaga.status.toLowerCase()">
+            <title>{{ i.vaga.codigo }} · {{ rotulos[i.vaga.status] }}</title>
+            <rect class="demarcacao" [attr.x]="i.x" [attr.y]="i.y" width="38" height="66" />
+            <use href="#pp-carro" [attr.x]="i.x + 7" [attr.y]="i.y + 7" />
+          </g>
+        }
+
+        @for (a of arvores; track $index) {
+          <circle class="copa" [attr.cx]="a[0]" [attr.cy]="a[1]" [attr.r]="a[2]" />
+          <circle class="copa-luz" [attr.cx]="a[0] - 4" [attr.cy]="a[1] - 5" [attr.r]="a[2] / 2" />
+        }
+      </svg>
+    </div>
+
+    <aside class="resumo">
+      <h3>Resumo do Mapa</h3>
+      <p>
+        <i class="dot dot--free"></i><strong>{{ p.livres }}</strong
+        ><span>Livres</span>
+      </p>
+      <p>
+        <i class="dot dot--occ"></i><strong>{{ p.ocupadas }}</strong
+        ><span>Ocupadas</span>
+      </p>
+      <p>
+        <i class="dot dot--res"></i><strong>{{ p.reservadas }}</strong
+        ><span>Reservadas</span>
+      </p>
+      <div class="donut" [style.--pct]="p.percentual">
+        <span>{{ p.percentual }}%</span>
+      </div>
+      <small>Ocupação Atual</small>
+    </aside>
+  </div>
+}

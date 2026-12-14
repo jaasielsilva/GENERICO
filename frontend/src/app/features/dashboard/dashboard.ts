@@ -4,13 +4,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { mensagemDeErro, mesAtual } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
-import { Dashboard as DashboardData, Vaga } from '../../core/api/parking.models';
+import { Dashboard as DashboardData, StatusVaga, Vaga } from '../../core/api/parking.models';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { PatioMapa } from './patio-mapa/patio-mapa';
 
 /** Painel inicial: vagas, recebido no mes, reconciliacao de pagamentos, ultimos pagamentos e resumo por empresa. */
 @Component({
   selector: 'app-dashboard',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, MatIconModule, RouterLink, PageHeader],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, MatIconModule, RouterLink, PageHeader, PatioMapa],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -34,6 +35,32 @@ export class Dashboard implements OnInit {
   });
   protected readonly marcas = computed(() => [1, 0.75, 0.5, 0.25, 0].map((f) => f * this.escala()));
 
+  /** Um patio por estacionamento, para o desenho nao misturar empresas. */
+  protected readonly patios = computed(() => {
+    const nomes = new Map((this.dados()?.porEmpresa ?? []).map((e) => [e.empresaId, e.nome]));
+    const grupos = new Map<number, Vaga[]>();
+    for (const v of this.vagas()) {
+      const grupo = grupos.get(v.empresaId);
+      if (grupo) grupo.push(v);
+      else grupos.set(v.empresaId, [v]);
+    }
+    return [...grupos]
+      .map(([empresaId, vagas]) => {
+        const contar = (status: StatusVaga) => vagas.filter((v) => v.status === status).length;
+        const ocupadas = contar('OCUPADA');
+        return {
+          empresaId,
+          nome: nomes.get(empresaId) ?? `Empresa ${empresaId}`,
+          vagas,
+          livres: contar('LIVRE'),
+          reservadas: contar('RESERVADA'),
+          ocupadas,
+          percentual: Math.round((ocupadas / vagas.length) * 100),
+        };
+      })
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  });
+
   ngOnInit(): void {
     this.carregar();
     this.api.vagas().subscribe({ next: (m) => this.vagas.set(m.vagas), error: () => undefined });
@@ -48,10 +75,6 @@ export class Dashboard implements OnInit {
 
   protected altura(valor: number): number {
     return Math.max(valor > 0 ? 2 : 0, (valor / this.escala()) * 100);
-  }
-
-  protected corVaga(v: Vaga): string {
-    return v.status === 'OCUPADA' ? 'occ' : v.status === 'RESERVADA' ? 'res' : 'free';
   }
 
   private carregar(): void {

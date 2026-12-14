@@ -5,16 +5,17 @@
     }
   </select>
   @if (isAdmin() && empresaId()) {
-    <input
-      class="pp-input"
-      type="number"
-      min="1"
-      max="1000"
-      style="width: 90px"
-      aria-label="Quantidade de vagas a criar"
-      [value]="quantidade()"
-      (input)="quantidade.set(+$any($event.target).value)"
-    />
+    <label class="criar">
+      Novas vagas
+      <input
+        class="pp-input"
+        type="number"
+        min="1"
+        max="1000"
+        [value]="quantidade()"
+        (input)="quantidade.set(+$any($event.target).value)"
+      />
+    </label>
     <button type="button" class="pp-btn pp-btn--ghost" (click)="gerar()">
       <mat-icon>add</mat-icon>Criar vagas
     </button>
@@ -25,46 +26,92 @@
   <p class="form-error" role="alert">{{ erro() }}</p>
 }
 
-<div class="pp-grid pp-grid--4">
-  <div class="pp-card">
-    <span class="hint">Total</span><br /><strong class="num">{{ resumo().total }}</strong>
-  </div>
-  <div class="pp-card">
-    <span class="hint"><i class="dot dot--free"></i>Livres</span><br /><strong class="num">{{
-      resumo().livres
-    }}</strong>
-  </div>
-  <div class="pp-card">
-    <span class="hint"><i class="dot dot--occ"></i>Ocupadas</span><br /><strong class="num">{{
-      resumo().ocupadas
-    }}</strong>
-  </div>
-  <div class="pp-card">
-    <span class="hint"><i class="dot dot--res"></i>Reservadas</span><br /><strong class="num">{{
-      resumo().reservadas
-    }}</strong>
-  </div>
-</div>
-
-<div class="pp-card">
-  <div class="lot">
-    @for (v of vagas(); track v.id) {
+<div class="pp-card barra">
+  <div class="filtros" role="group" aria-label="Filtrar por status">
+    @for (f of filtros(); track f.rotulo) {
       <button
         type="button"
-        class="vaga"
-        [class]="'vaga vaga--' + v.status.toLowerCase()"
-        (click)="alternar(v)"
-        [attr.aria-label]="'Vaga ' + v.codigo + ': ' + v.status.toLowerCase()"
+        class="filtro"
+        [class.filtro--ativo]="filtro() === f.status"
+        [attr.aria-pressed]="filtro() === f.status"
+        (click)="filtro.set(f.status)"
       >
-        {{ v.codigo }}
-      </button>
-    } @empty {
-      <p class="pp-empty">
-        Nenhuma vaga nesta empresa.
-        @if (isAdmin()) {
-          Use "Criar vagas".
+        @if (f.status) {
+          <i [class]="'dot dot--' + f.status.toLowerCase()"></i>
         }
-      </p>
+        {{ f.rotulo }}
+        <strong>{{ f.total }}</strong>
+      </button>
     }
   </div>
+  <div class="ocupacao">
+    <span>Ocupação {{ ocupacao() }}%</span>
+    <div class="ocupacao__trilho"><i [style.width.%]="ocupacao()"></i></div>
+  </div>
+  <input
+    class="pp-input busca"
+    type="search"
+    placeholder="Buscar vaga (ex.: V012)"
+    aria-label="Buscar vaga pelo código"
+    [value]="busca()"
+    (input)="busca.set($any($event.target).value)"
+  />
 </div>
+
+<div class="patio">
+  @for (b of blocos(); track b.numero) {
+    <section class="pp-card bloco">
+      <header class="bloco__topo">
+        <h2>Bloco {{ b.numero }}</h2>
+        <span class="hint">{{ b.intervalo }}</span>
+        <span class="pp-badge" [class.pp-badge--ok]="b.livres" [class.pp-badge--muted]="!b.livres">
+          {{ b.livres }} {{ b.livres === 1 ? 'livre' : 'livres' }}
+        </span>
+      </header>
+      @for (fileira of b.fileiras; track $index) {
+        @if ($index === 1 && fileira.length) {
+          <div class="corredor" aria-hidden="true"></div>
+        }
+        <div class="fileira">
+          @for (v of fileira; track v.id) {
+            <button
+              type="button"
+              [class]="'vaga vaga--' + v.status.toLowerCase()"
+              [class.vaga--apagada]="!destacada(v)"
+              [matMenuTriggerFor]="menu"
+              [matMenuTriggerData]="{ vaga: v }"
+              [attr.aria-label]="'Vaga ' + v.codigo + ': ' + v.status.toLowerCase()"
+              [title]="v.codigo + ' · ' + v.status.toLowerCase()"
+            >
+              <mat-icon aria-hidden="true">{{ icone(v.status) }}</mat-icon>
+              <span>{{ v.codigo }}</span>
+            </button>
+          }
+        </div>
+      }
+    </section>
+  } @empty {
+    <p class="pp-card pp-empty">
+      Nenhuma vaga nesta empresa.
+      @if (isAdmin()) {
+        Use "Criar vagas".
+      }
+    </p>
+  }
+</div>
+
+<mat-menu #menu="matMenu">
+  <ng-template matMenuContent let-vaga="vaga">
+    @for (o of opcoes; track o.status) {
+      <button
+        type="button"
+        mat-menu-item
+        [disabled]="vaga.status === o.status"
+        (click)="definir(vaga, o.status)"
+      >
+        <mat-icon>{{ o.icone }}</mat-icon>
+        <span>{{ vaga.codigo }}: {{ o.rotulo }}</span>
+      </button>
+    }
+  </ng-template>
+</mat-menu>

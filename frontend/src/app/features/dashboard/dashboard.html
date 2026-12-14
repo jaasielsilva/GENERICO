@@ -83,42 +83,16 @@
         <span class="legend">
           <i class="dot dot--free"></i>Livre <i class="dot dot--occ"></i>Ocupada
           <i class="dot dot--res"></i>Reservada
+          <a routerLink="/mapa-vagas">Ver mapa →</a>
         </span>
       </h2>
-      <div class="map">
-        <div
-          class="map__lot"
-          role="img"
-          [attr.aria-label]="d.vagas.ocupadas + ' vagas ocupadas de ' + d.vagas.total"
-        >
-          @for (v of vagas(); track v.id) {
-            <span [class]="'slot slot--' + corVaga(v)" [title]="v.codigo"></span>
-          } @empty {
-            <p class="pp-empty">
-              Nenhuma vaga cadastrada. <a routerLink="/mapa-vagas">Cadastrar vagas</a>
-            </p>
-          }
-        </div>
-        <aside class="map__summary">
-          <h3>Resumo do Mapa</h3>
-          <p>
-            <i class="dot dot--free"></i><strong>{{ d.vagas.livres }}</strong
-            ><span>Livres</span>
-          </p>
-          <p>
-            <i class="dot dot--occ"></i><strong>{{ d.vagas.ocupadas }}</strong
-            ><span>Ocupadas</span>
-          </p>
-          <p>
-            <i class="dot dot--res"></i><strong>{{ d.vagas.reservadas }}</strong
-            ><span>Reservadas</span>
-          </p>
-          <div class="donut" [style.--pct]="d.vagas.ocupacaoPercentual">
-            <span>{{ d.vagas.ocupacaoPercentual }}%</span>
-          </div>
-          <small>Ocupação Atual</small>
-        </aside>
-      </div>
+      @if (patios().length) {
+        <app-patio-mapa [patios]="patios()" />
+      } @else {
+        <p class="pp-empty">
+          Nenhuma vaga cadastrada. <a routerLink="/mapa-vagas">Cadastrar vagas</a>
+        </p>
+      }
     </article>
 
     <div class="dash__side">
