@@ -9,12 +9,14 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import * as QRCode from 'qrcode';
 import { apiErrorMessage } from '../../../core/auth/api-error';
 import { MfaSetup, PASSWORD_MAX, PASSWORD_MIN } from '../../../core/auth/auth.models';
+import { PageHeader } from '../../../shared/page-header/page-header';
 import { AuthService } from '../../../core/auth/auth.service';
 import { passwordsMatch } from '../../../shared/password-match';
 
 @Component({
   selector: 'app-security',
   imports: [
+    PageHeader,
     ReactiveFormsModule,
     MatCardModule,
     MatFormFieldModule,

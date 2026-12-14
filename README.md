@@ -1,6 +1,8 @@
-# Casca genérica de produto
+# ParkingPro — Gestão Inteligente de Estacionamentos
 
-Template para iniciar um produto com **Spring Boot 3.5, Java 21, SQL Server, Angular 22 e Angular Material**. Inclui autenticação com MFA, sessões seguras, isolamento por tenant, auditoria, Docker e CI.
+Controle de mensalistas de vários estacionamentos com **reconciliação automática de pagamentos**: importe a planilha (CSV com `documento;valor;data`), o sistema reconhece o cliente pelo CPF/CNPJ, confere o valor e dá baixa na mensalidade; o que não bater fica em conferência. Painel com vagas, recebido no mês, últimos pagamentos e resumo por empresa (prévia: `docs/product/dashboard-preview.png`).
+
+Construído sobre a casca com **Spring Boot 3.5, Java 21, SQL Server, Angular 22 e Angular Material**. Inclui autenticação com MFA, sessões seguras, isolamento por tenant, auditoria, Docker e CI.
 
 ## Início rápido
 
@@ -18,13 +20,9 @@ O cadastro está **desabilitado por padrão**. Para habilitá-lo, defina `REGIST
 
 As portas publicadas pelo Docker ficam limitadas a `127.0.0.1`. Esse ambiente é para desenvolvimento local.
 
-## Criar um produto
+## Dados de demonstração
 
-```powershell
-.\scripts\init-project.ps1 -Package br.com.minhaempresa.produto -ArtifactId produto
-```
-
-Depois, atualize a seção Produto em `CLAUDE.md` e preencha `docs/product/PRD.md`.
+Com `APP_DEMO_ENABLED=true` no `.env`, um ADMIN pode chamar `POST /api/v1/admin/demo` para popular a própria conta (3 estacionamentos, 200 vagas, mensalistas e pagamentos). Só popula contas vazias. Nunca habilite em produção.
 
 ## Verificações de desenvolvimento
 

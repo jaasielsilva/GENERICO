@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Projeto** | Casca genérica de produto (template para novos produtos) |
+| **Projeto** | ParkingPro — Gestão Inteligente de Estacionamentos (sobre a casca genérica) |
 | **Data de referência** | 2026-10-17 |
 | **Versão do documento** | 1.1 |
 | **Referência no código** | branch `main`, correção `8e3839f`; documentação revisada em `0b71a6e` |
@@ -20,6 +20,7 @@ A casca é um projeto-base para novos produtos. Inclui autenticação, multi-ten
 |---|---|
 | Testes e build do backend | **Passaram no CI** do commit `0b71a6e` |
 | Testes e build do frontend | **Passaram no CI** do commit `0b71a6e` |
+| Módulos ParkingPro (scripts `010`/`011`, empresa/cliente/vaga/mensalidade/pagamento/dashboard) | Compilam; testes unitários e do frontend passam localmente. **Testes de integração com SQL Server (Testcontainers) ainda não foram executados** (ambiente sem Docker) |
 | Scripts SQL e migration `009` | **Validados no CI** em banco descartável; homologação com dados existentes pendente |
 | Varredura de vulnerabilidades | Jobs Trivy e `npm audit` **passaram no CI** do commit `0b71a6e` |
 | **CI no GitHub Actions** | **Verde**, 4 jobs concluídos com sucesso (run `38997980885`) |
@@ -80,7 +81,7 @@ A casca é um projeto-base para novos produtos. Inclui autenticação, multi-ten
 
 ### 4.3 Multi-tenancy
 - Cada usuário pertence a um tenant; o tenant vai assinado no token e isola os dados de negócio (§5, ADR 0003).
-- O módulo **`nota/`** é um exemplo (apague no produto real). `USER` cria, consulta e exclui as próprias notas; `ADMIN` pode consultar e excluir notas de usuários do mesmo tenant.
+- O módulo de exemplo `nota/` foi removido (script `010` apaga a tabela). Os módulos de negócio são `empresa/`, `cliente/`, `vaga/`, `mensalidade/`, `pagamento/` e `dashboard/`; todos isolados por tenant. Escritas de empresa, geração de mensalidades/vagas e o endpoint de demonstração são `ADMIN`; baixa e conciliação são de qualquer usuário logado (ADR 0005).
 - A migration `009` separa em tenants individuais as contas legadas que compartilhavam o tenant padrão, move notas e eventos de auditoria pelo usuário e revoga as sessões existentes. A migration ainda não foi aplicada a ambientes nesta revisão.
 - O e-mail continua globalmente único para manter o login global atual. O cadastro duplicado responde de forma genérica; uma mesma pessoa não pode usar um único e-mail em mais de um tenant.
 
@@ -155,7 +156,9 @@ Scripts em `database/scripts/` (ver `database/README.md`):
 | 005 | `token_acao`, `mfa_recovery_code` |
 | 006 | `login_tentativa` |
 | 007 | `evento_auditoria` |
-| 008 | `nota` (**exemplo** de entidade com tenant) |
+| 008 | `nota` (**exemplo** de entidade com tenant; removida na 010) |
+| 010 | Remove `nota` |
+| 011 | `empresa`, `cliente`, `vaga`, `mensalidade`, `pagamento` |
 | 009 | Provisiona sequência de tenants, separa usuários legados e revoga suas sessões |
 
 A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sobre um banco com dados. A migration `009` inclui alterações de dados e revogação de sessões; faça backup e valide-a em homologação antes de aplicar em produção.
@@ -177,7 +180,13 @@ A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sob
 | `GET /auth/me` | autenticado | Dados do usuário |
 | `POST /auth/logout-all`, `/change-password` | autenticado | Sessões e senha |
 | `POST /auth/mfa/setup`, `/enable`, `/disable` | autenticado | MFA |
-| `GET/POST /notas`, `GET/DELETE /notas/{id}` | autenticado | **Exemplo** com tenant |
+| `GET/POST/PUT /empresas` | autenticado (escrita ADMIN) | Estacionamentos |
+| `GET/POST/PUT /clientes` | autenticado | Mensalistas |
+| `GET/POST /vagas`, `POST /vagas/gerar`, `PATCH /vagas/{id}/status` | autenticado (gerar: ADMIN) | Mapa de vagas |
+| `GET /mensalidades?mes=`, `POST /mensalidades/gerar`, `POST /mensalidades/{id}/cancelar` | autenticado (gerar/cancelar: ADMIN) | Cobranças |
+| `GET /pagamentos`, `POST /pagamentos/baixa`, `POST /pagamentos/conciliacao`, `POST /pagamentos/{id}/confirmar|rejeitar` | autenticado | Baixa e conciliação |
+| `GET /dashboard?mes=` | autenticado | Painel |
+| `POST /admin/demo` | ADMIN, só com `APP_DEMO_ENABLED=true` | Dados de demonstração |
 | `GET /admin/auditoria` | `ADMIN` | Trilha de auditoria (paginada) |
 | `GET /actuator/health` | público | Saúde |
 
@@ -254,7 +263,7 @@ Comandos reproduzíveis estão no `CLAUDE.md`/CI. Resultado final: **0 HIGH/CRIT
 - Sem tela administrativa (auditoria só pela API); sem gestão de usuários/papéis pela interface (promoção a `ADMIN` é por SQL).
 - Papéis fixos `USER`/`ADMIN` (sem permissões granulares).
 - Jobs/tarefas assíncronas **não** carregam tenant automaticamente (devem receber e definir o `TenantContext`).
-- O módulo `nota/` é exemplo e deve ser removido no produto real (script `008` incluso).
+- Os testes de integração dos módulos ParkingPro (`AuthIntegrationTest`) precisam ser executados com Docker antes do primeiro deploy.
 
 ---
 
@@ -281,7 +290,7 @@ docker compose up --build       # app :3000 · API :8080 · e-mails de teste :80
 cd backend  && mvn verify                  # 50 testes (exige Docker)
 cd frontend && npx ng test --watch=false   # 24 testes
 ```
-Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preencha `CLAUDE.md` e `docs/product/PRD.md`, remova o módulo `nota/` e siga o `launch-checklist.md`.
+Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preencha `CLAUDE.md` e `docs/product/PRD.md`, siga o `launch-checklist.md`.
 
 ---
 
@@ -300,7 +309,7 @@ Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preenc
 ## 16. Estrutura do repositório
 
 ```
-backend/            API Spring Boot (auth/, user/, security/, tenant/, audit/, mail/, shared/, nota/ [exemplo])
+backend/            API Spring Boot (auth/, user/, security/, tenant/, audit/, mail/, shared/, empresa/, cliente/, vaga/, mensalidade/, pagamento/, dashboard/, demo/)
 frontend/           Angular (core/, layout/, features/, shared/) + nginx (nginx/*.conf) + Dockerfile
 database/           scripts/ (000–008), post/grants.sql, apply.sh, README.md
 docs/               ESTADO-ATUAL.md (este), adr/ (0001–0003), product/ (PRD, checklist de lançamento)

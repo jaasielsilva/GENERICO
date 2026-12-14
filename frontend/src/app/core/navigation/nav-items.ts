@@ -9,9 +9,14 @@ export interface NavItem {
   roles?: Papel[];
 }
 
-/** Menu lateral. Cada produto novo adiciona seus itens aqui. */
+/** Menu lateral do ParkingPro (mesma ordem do layout aprovado). */
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'Início', icon: 'home', route: '/inicio' },
-  { label: 'Segurança', icon: 'security', route: '/seguranca' },
-  // Exemplo: { label: 'Usuários', icon: 'group', route: '/usuarios', roles: ['ADMIN'] },
+  { label: 'Dashboard', icon: 'home', route: '/inicio' },
+  { label: 'Empresas', icon: 'apartment', route: '/empresas' },
+  { label: 'Clientes', icon: 'groups', route: '/clientes' },
+  { label: 'Mensalidades', icon: 'calendar_month', route: '/mensalidades' },
+  { label: 'Pagamentos', icon: 'credit_card', route: '/pagamentos' },
+  { label: 'Mapa de Vagas', icon: 'location_on', route: '/mapa-vagas' },
+  { label: 'Relatórios', icon: 'bar_chart', route: '/relatorios' },
+  { label: 'Configurações', icon: 'settings', route: '/seguranca' },
 ];

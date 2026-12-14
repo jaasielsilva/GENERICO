@@ -12,11 +12,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.example</groupId>
-    <artifactId>app</artifactId>
+    <groupId>com.jaasielsilva</groupId>
+    <artifactId>parkingpro</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>app</name>
-    <description>Casca generica de produto: Spring Boot + SQL Server + JWT</description>
+    <name>parkingpro</name>
+    <description>ParkingPro - Gestao Inteligente de Estacionamentos: Spring Boot + SQL Server + JWT</description>
 
     <properties>
         <java.version>21</java.version>

@@ -1,0 +1,92 @@
+<app-page-header title="Mensalidades" subtitle="Cobranças do mês e baixa de pagamento">
+  <input
+    class="pp-input"
+    type="month"
+    [value]="mes()"
+    (change)="mudarMes($any($event.target).value)"
+    aria-label="Mês de referência"
+  />
+  @if (isAdmin()) {
+    <button type="button" class="pp-btn" (click)="gerar()">
+      <mat-icon>playlist_add</mat-icon>Gerar mensalidades do mês
+    </button>
+  }
+</app-page-header>
+
+@if (erro()) {
+  <p class="form-error" role="alert">{{ erro() }}</p>
+}
+@if (info()) {
+  <p class="form-success" role="status">{{ info() }}</p>
+}
+
+<div class="pp-grid pp-grid--4">
+  <div class="pp-card">
+    <span class="hint">Recebido (baixado)</span><br /><strong style="font-size: 22px">{{
+      totais().paga | currency: 'BRL'
+    }}</strong>
+  </div>
+  <div class="pp-card">
+    <span class="hint">A receber (em aberto)</span><br /><strong style="font-size: 22px">{{
+      totais().aberta | currency: 'BRL'
+    }}</strong>
+  </div>
+</div>
+
+<div class="pp-toolbar">
+  <select
+    class="pp-input"
+    aria-label="Filtrar por situação"
+    (change)="filtro.set($any($event.target).value)"
+  >
+    <option value="TODAS">Todas</option>
+    <option value="ABERTA">Em aberto</option>
+    <option value="VENCIDAS">Vencidas</option>
+    <option value="PAGA">Pagas</option>
+    <option value="CANCELADA">Canceladas</option>
+  </select>
+</div>
+
+<div class="pp-card pp-table-wrap">
+  <table class="pp-table">
+    <thead>
+      <tr>
+        <th>Cliente</th>
+        <th>Documento</th>
+        <th>Vencimento</th>
+        <th class="num">Valor</th>
+        <th>Situação</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (m of visiveis(); track m.id) {
+        <tr>
+          <td>{{ m.clienteNome }}</td>
+          <td>{{ formatar(m.documento) }}</td>
+          <td>{{ m.vencimento | date: 'dd/MM/yyyy' }}</td>
+          <td class="num">{{ m.valor | currency: 'BRL' }}</td>
+          <td>
+            <span class="pp-badge" [class]="'pp-badge ' + classe(m)">{{ rotulo(m) }}</span>
+          </td>
+          <td class="num">
+            @if (m.status === 'ABERTA') {
+              <button class="pp-btn pp-btn--small" type="button" (click)="baixar(m)">
+                Dar baixa
+              </button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6" class="pp-empty">
+            Nenhuma mensalidade neste mês.
+            @if (isAdmin()) {
+              Use "Gerar mensalidades do mês".
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

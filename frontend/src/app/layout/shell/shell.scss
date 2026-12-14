@@ -1,27 +1,40 @@
-// Coluna de altura total da janela: cabecalho + corpo (rola por dentro) + rodape sempre visivel.
 .shell {
   display: flex;
-  flex-direction: column;
   height: 100vh;
   height: 100dvh;
+  background: var(--mat-sys-surface-container-low);
 }
 
-.shell__body {
-  flex: 1 1 auto;
-  min-height: 0; // permite o corpo encolher e rolar em vez de empurrar o rodape
+.shell__side {
+  flex: 0 0 213px;
+  width: 213px;
 }
 
-.shell__sidenav {
-  width: 260px;
+.shell__side--over {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.4);
+}
+
+.shell__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  border: 0;
+  background: rgba(0, 0, 0, 0.4);
 }
 
 .shell__content {
-  padding: 24px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
   box-sizing: border-box;
 }
 
 @media (max-width: 599.98px) {
   .shell__content {
-    padding: 16px;
+    padding: 12px;
   }
 }

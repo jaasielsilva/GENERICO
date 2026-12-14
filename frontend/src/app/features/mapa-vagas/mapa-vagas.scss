@@ -1,0 +1,53 @@
+.num {
+  font:
+    700 26px Inter,
+    Roboto,
+    sans-serif;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.dot--free {
+  background: var(--pp-green);
+}
+.dot--occ {
+  background: var(--pp-red);
+}
+.dot--res {
+  background: var(--pp-yellow);
+}
+
+.lot {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+}
+
+.vaga {
+  height: 46px;
+  font:
+    600 12px Inter,
+    Roboto,
+    sans-serif;
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.vaga--livre {
+  background: var(--pp-green);
+}
+.vaga--ocupada {
+  background: var(--pp-red);
+}
+.vaga--reservada {
+  background: var(--pp-yellow);
+  color: #3a2a00;
+}

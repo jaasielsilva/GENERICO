@@ -1,0 +1,101 @@
+export interface Empresa {
+  id: number;
+  nome: string;
+  cnpj: string | null;
+  ativa: boolean;
+}
+
+export interface Cliente {
+  id: number;
+  empresaId: number;
+  nome: string;
+  documento: string;
+  placa: string | null;
+  telefone: string | null;
+  valorMensalidade: number;
+  diaVencimento: number;
+  ativo: boolean;
+}
+
+export type StatusMensalidade = 'ABERTA' | 'PAGA' | 'CANCELADA';
+
+export interface Mensalidade {
+  id: number;
+  empresaId: number;
+  clienteId: number;
+  clienteNome: string | null;
+  documento: string | null;
+  competencia: string;
+  valor: number;
+  vencimento: string;
+  status: StatusMensalidade;
+  vencida: boolean;
+}
+
+export type StatusPagamento = 'CONFIRMADO' | 'EM_CONFERENCIA' | 'REJEITADO';
+
+export interface Pagamento {
+  id: number;
+  clienteId: number | null;
+  clienteNome: string | null;
+  mensalidadeId: number | null;
+  valor: number;
+  pagoEm: string;
+  origem: 'MANUAL' | 'PLANILHA';
+  status: StatusPagamento;
+  documentoInformado: string | null;
+  observacao: string | null;
+}
+
+export interface Conciliacao {
+  lidas: number;
+  baixados: number;
+  emConferencia: number;
+  duplicados: number;
+  valorBaixado: number;
+  erros: { linha: number; motivo: string }[];
+}
+
+export type StatusVaga = 'LIVRE' | 'OCUPADA' | 'RESERVADA';
+
+export interface Vaga {
+  id: number;
+  empresaId: number;
+  codigo: string;
+  status: StatusVaga;
+  clienteId: number | null;
+}
+
+export interface ResumoVagas {
+  total: number;
+  livres: number;
+  ocupadas: number;
+  reservadas: number;
+}
+
+export interface MapaVagas {
+  resumo: ResumoVagas;
+  vagas: Vaga[];
+}
+
+export interface Dashboard {
+  mes: string;
+  vagas: {
+    total: number;
+    ocupadas: number;
+    livres: number;
+    reservadas: number;
+    ocupacaoPercentual: number;
+  };
+  recebido: { valor: number; mesAnterior: number; variacaoPercentual: number | null };
+  reconciliacao: { baixadosHoje: number; valorBaixadoHoje: number; aguardandoConferencia: number };
+  ultimosPagamentos: {
+    id: number;
+    pagoEm: string;
+    clienteNome: string;
+    valor: number;
+    status: StatusPagamento;
+  }[];
+  recebimentoDiario: { dia: string; recebido: number; pendente: number }[];
+  porEmpresa: { empresaId: number; nome: string; recebido: number; percentual: number }[];
+}

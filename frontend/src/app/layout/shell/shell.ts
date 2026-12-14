@@ -1,23 +1,22 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, OnInit, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { Footer } from '../footer/footer';
-import { Header } from '../header/header';
+import { LayoutService } from '../layout.service';
 import { Sidebar } from '../sidebar/sidebar';
 
-/** Estrutura da area logada: cabecalho no topo, menu lateral, conteudo rolavel e rodape fixo embaixo. */
+/** Area logada: menu lateral escuro + conteudo. Em telas estreitas o menu abre sobre o conteudo. */
 @Component({
   selector: 'app-shell',
-  imports: [MatSidenavModule, RouterOutlet, Header, Sidebar, Footer],
+  imports: [RouterOutlet, Sidebar],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
 export class Shell implements OnInit {
   private readonly auth = inject(AuthService);
+  protected readonly layout = inject(LayoutService);
 
   protected readonly isMobile = toSignal(
     inject(BreakpointObserver)

@@ -1,0 +1,105 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { APP_CONFIG } from '../config/app-config';
+import {
+  Cliente,
+  Conciliacao,
+  Dashboard,
+  Empresa,
+  MapaVagas,
+  Mensalidade,
+  Pagamento,
+  ResumoVagas,
+  StatusPagamento,
+  StatusVaga,
+  Vaga,
+} from './parking.models';
+
+export type EmpresaInput = { nome: string; cnpj: string; ativa: boolean };
+export type ClienteInput = {
+  empresaId: number;
+  nome: string;
+  documento: string;
+  placa: string;
+  telefone: string;
+  valorMensalidade: number;
+  diaVencimento: number;
+  ativo: boolean;
+};
+
+/** Cliente HTTP dos modulos do ParkingPro. O tenant e o papel vem do token, nunca de parametros. */
+@Injectable({ providedIn: 'root' })
+export class ParkingApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = APP_CONFIG.apiBase;
+
+  dashboard(mes: string): Observable<Dashboard> {
+    return this.http.get<Dashboard>(`${this.base}/dashboard`, {
+      params: new HttpParams().set('mes', mes),
+    });
+  }
+
+  empresas(): Observable<Empresa[]> {
+    return this.http.get<Empresa[]>(`${this.base}/empresas`);
+  }
+  criarEmpresa(v: EmpresaInput): Observable<Empresa> {
+    return this.http.post<Empresa>(`${this.base}/empresas`, v);
+  }
+  atualizarEmpresa(id: number, v: EmpresaInput): Observable<Empresa> {
+    return this.http.put<Empresa>(`${this.base}/empresas/${id}`, v);
+  }
+
+  clientes(): Observable<Cliente[]> {
+    return this.http.get<Cliente[]>(`${this.base}/clientes`);
+  }
+  criarCliente(v: ClienteInput): Observable<Cliente> {
+    return this.http.post<Cliente>(`${this.base}/clientes`, v);
+  }
+  atualizarCliente(id: number, v: ClienteInput): Observable<Cliente> {
+    return this.http.put<Cliente>(`${this.base}/clientes/${id}`, v);
+  }
+
+  mensalidades(mes: string): Observable<Mensalidade[]> {
+    return this.http.get<Mensalidade[]>(`${this.base}/mensalidades`, {
+      params: new HttpParams().set('mes', mes),
+    });
+  }
+  gerarMensalidades(mes: string): Observable<{ geradas: number; jaExistentes: number }> {
+    return this.http.post<{ geradas: number; jaExistentes: number }>(
+      `${this.base}/mensalidades/gerar`,
+      null,
+      {
+        params: new HttpParams().set('mes', mes),
+      },
+    );
+  }
+
+  pagamentos(status?: StatusPagamento): Observable<Pagamento[]> {
+    const params = status ? new HttpParams().set('status', status) : new HttpParams();
+    return this.http.get<Pagamento[]>(`${this.base}/pagamentos`, { params });
+  }
+  baixaManual(mensalidadeId: number): Observable<Pagamento> {
+    return this.http.post<Pagamento>(`${this.base}/pagamentos/baixa`, { mensalidadeId });
+  }
+  conciliar(csv: string): Observable<Conciliacao> {
+    return this.http.post<Conciliacao>(`${this.base}/pagamentos/conciliacao`, { csv });
+  }
+  confirmarPagamento(id: number, mensalidadeId: number): Observable<Pagamento> {
+    return this.http.post<Pagamento>(`${this.base}/pagamentos/${id}/confirmar`, { mensalidadeId });
+  }
+  rejeitarPagamento(id: number, motivo: string): Observable<Pagamento> {
+    return this.http.post<Pagamento>(`${this.base}/pagamentos/${id}/rejeitar`, { motivo });
+  }
+
+  vagas(empresaId?: number): Observable<MapaVagas> {
+    const params = empresaId ? new HttpParams().set('empresaId', empresaId) : new HttpParams();
+    return this.http.get<MapaVagas>(`${this.base}/vagas`, { params });
+  }
+  gerarVagas(empresaId: number, quantidade: number): Observable<ResumoVagas> {
+    return this.http.post<ResumoVagas>(`${this.base}/vagas/gerar`, { empresaId, quantidade });
+  }
+  alterarVaga(id: number, status: StatusVaga): Observable<Vaga> {
+    return this.http.patch<Vaga>(`${this.base}/vagas/${id}/status`, { status });
+  }
+}

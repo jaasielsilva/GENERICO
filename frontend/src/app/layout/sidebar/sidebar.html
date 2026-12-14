@@ -1,10 +1,53 @@
-<nav aria-label="Navegação principal">
-  <mat-nav-list>
+<div class="side">
+  <div class="side__brand">
+    <svg width="52" height="62" viewBox="0 0 52 62" aria-hidden="true">
+      <path
+        d="M26 2C13.3 2 3 12 3 24.5 3 41 26 60 26 60s23-19 23-35.5C49 12 38.7 2 26 2Z"
+        fill="#1d6fe8"
+      />
+      <text
+        x="26"
+        y="33"
+        text-anchor="middle"
+        font-family="Inter, Roboto, sans-serif"
+        font-size="26"
+        font-weight="800"
+        fill="#fff"
+      >
+        P
+      </text>
+    </svg>
+    <strong class="side__name">{{ nome }}</strong>
+    <span class="side__tagline">{{ tagline }}</span>
+  </div>
+
+  <nav class="side__nav" aria-label="Navegação principal">
     @for (item of items(); track item.route) {
-      <a mat-list-item [routerLink]="item.route" routerLinkActive="sidebar__active" (click)="navigated.emit()">
-        <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
-        <span matListItemTitle>{{ item.label }}</span>
+      <a
+        class="side__item"
+        [routerLink]="item.route"
+        routerLinkActive="side__item--active"
+        (click)="navigated.emit()"
+      >
+        <mat-icon>{{ item.icon }}</mat-icon>
+        <span>{{ item.label }}</span>
       </a>
     }
-  </mat-nav-list>
-</nav>
+  </nav>
+
+  <div class="side__foot">
+    @if (auth.user(); as user) {
+      <div class="side__user">
+        <mat-icon class="side__avatar">account_circle</mat-icon>
+        <div>
+          <strong>{{ user.nome }}</strong>
+          <span>{{ papelRotulo() }}</span>
+        </div>
+      </div>
+    }
+    <button type="button" class="side__item side__logout" (click)="auth.logout()">
+      <mat-icon>logout</mat-icon>
+      <span>Sair</span>
+    </button>
+  </div>
+</div>

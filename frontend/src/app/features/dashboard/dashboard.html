@@ -1,0 +1,257 @@
+<app-page-header title="Dashboard" subtitle="Visão geral do seu estacionamento">
+  <label class="dash__month">
+    <mat-icon>calendar_month</mat-icon>
+    <input
+      type="month"
+      [value]="mes()"
+      (change)="mudarMes($any($event.target).value)"
+      aria-label="Mês de referência"
+    />
+  </label>
+</app-page-header>
+
+@if (erro()) {
+  <p class="form-error" role="alert">{{ erro() }}</p>
+}
+
+@if (dados(); as d) {
+  <section class="pp-grid pp-grid--4" aria-label="Indicadores">
+    <article class="pp-card kpi">
+      <span class="kpi__icon kpi__icon--blue"><mat-icon>directions_car</mat-icon></span>
+      <div>
+        <span class="kpi__label">Total de Vagas</span>
+        <strong class="kpi__value">{{ d.vagas.total }}</strong>
+        <span class="kpi__hint">100% da capacidade</span>
+      </div>
+    </article>
+    <article class="pp-card kpi">
+      <span class="kpi__icon kpi__icon--green"><mat-icon>directions_car</mat-icon></span>
+      <div>
+        <span class="kpi__label">Vagas Ocupadas</span>
+        <strong class="kpi__value">{{ d.vagas.ocupadas }}</strong>
+        <span class="kpi__hint kpi__hint--ok">{{ d.vagas.ocupacaoPercentual }}% de ocupação</span>
+      </div>
+      <div class="kpi__bar">
+        <i class="kpi__bar--green" [style.width.%]="d.vagas.ocupacaoPercentual"></i>
+      </div>
+    </article>
+    <article class="pp-card kpi">
+      <span class="kpi__icon kpi__icon--slate"><mat-icon>directions_car</mat-icon></span>
+      <div>
+        <span class="kpi__label">Vagas Livres</span>
+        <strong class="kpi__value">{{ d.vagas.livres }}</strong>
+        <span class="kpi__hint"
+          >{{ d.vagas.total ? 100 - d.vagas.ocupacaoPercentual : 0 }}% disponíveis</span
+        >
+      </div>
+      <div class="kpi__bar">
+        <i
+          class="kpi__bar--blue"
+          [style.width.%]="d.vagas.total ? 100 - d.vagas.ocupacaoPercentual : 0"
+        ></i>
+      </div>
+    </article>
+    <article class="pp-card kpi">
+      <span class="kpi__icon kpi__icon--green"><mat-icon>attach_money</mat-icon></span>
+      <div>
+        <span class="kpi__label">Recebido no Mês</span>
+        <strong class="kpi__value kpi__value--money">{{
+          d.recebido.valor | currency: 'BRL'
+        }}</strong>
+        @if (d.recebido.variacaoPercentual !== null) {
+          <span
+            class="kpi__hint"
+            [class.kpi__hint--ok]="d.recebido.variacaoPercentual >= 0"
+            [class.kpi__hint--bad]="d.recebido.variacaoPercentual < 0"
+          >
+            <mat-icon class="kpi__arrow">{{
+              d.recebido.variacaoPercentual >= 0 ? 'arrow_upward' : 'arrow_downward'
+            }}</mat-icon>
+            {{ d.recebido.variacaoPercentual | number: '1.0-1' }}% em relação ao mês anterior
+          </span>
+        } @else {
+          <span class="kpi__hint">Sem mês anterior para comparar</span>
+        }
+      </div>
+    </article>
+  </section>
+
+  <section class="dash__row">
+    <article class="pp-card dash__map">
+      <h2 class="pp-card__title">
+        <span><mat-icon>location_on</mat-icon>Mapa de Vagas</span>
+        <span class="legend">
+          <i class="dot dot--free"></i>Livre <i class="dot dot--occ"></i>Ocupada
+          <i class="dot dot--res"></i>Reservada
+        </span>
+      </h2>
+      <div class="map">
+        <div
+          class="map__lot"
+          role="img"
+          [attr.aria-label]="d.vagas.ocupadas + ' vagas ocupadas de ' + d.vagas.total"
+        >
+          @for (v of vagas(); track v.id) {
+            <span [class]="'slot slot--' + corVaga(v)" [title]="v.codigo"></span>
+          } @empty {
+            <p class="pp-empty">
+              Nenhuma vaga cadastrada. <a routerLink="/mapa-vagas">Cadastrar vagas</a>
+            </p>
+          }
+        </div>
+        <aside class="map__summary">
+          <h3>Resumo do Mapa</h3>
+          <p>
+            <i class="dot dot--free"></i><strong>{{ d.vagas.livres }}</strong
+            ><span>Livres</span>
+          </p>
+          <p>
+            <i class="dot dot--occ"></i><strong>{{ d.vagas.ocupadas }}</strong
+            ><span>Ocupadas</span>
+          </p>
+          <p>
+            <i class="dot dot--res"></i><strong>{{ d.vagas.reservadas }}</strong
+            ><span>Reservadas</span>
+          </p>
+          <div class="donut" [style.--pct]="d.vagas.ocupacaoPercentual">
+            <span>{{ d.vagas.ocupacaoPercentual }}%</span>
+          </div>
+          <small>Ocupação Atual</small>
+        </aside>
+      </div>
+    </article>
+
+    <div class="dash__side">
+      <article class="pp-card">
+        <h2 class="pp-card__title">
+          <span><mat-icon>sync</mat-icon>Reconciliação de Pagamentos</span>
+          <a routerLink="/pagamentos">Ver todos →</a>
+        </h2>
+        @if (d.reconciliacao.baixadosHoje > 0) {
+          <p class="banner banner--ok">
+            <mat-icon>check_circle</mat-icon>Pagamentos identificados automaticamente!
+          </p>
+        }
+        <div class="recon">
+          <mat-icon class="recon__check">check_circle</mat-icon>
+          <div>
+            <strong>{{ d.reconciliacao.baixadosHoje }} pagamentos</strong>
+            <span>foram baixados hoje</span>
+          </div>
+          <div class="recon__total">
+            <strong>{{ d.reconciliacao.valorBaixadoHoje | currency: 'BRL' }}</strong>
+            <span>ingressos</span>
+          </div>
+        </div>
+        <div class="banner banner--warn">
+          <mat-icon>schedule</mat-icon>
+          <div>
+            <strong>{{ d.reconciliacao.aguardandoConferencia }} pagamentos</strong>
+            <span>aguardando conferência</span>
+          </div>
+          <a class="pp-btn pp-btn--small" routerLink="/pagamentos">Ver pendências</a>
+        </div>
+      </article>
+
+      <article class="pp-card">
+        <h2 class="pp-card__title">
+          <span><mat-icon>credit_card</mat-icon>Últimos Pagamentos</span>
+          <a routerLink="/pagamentos">Ver todos →</a>
+        </h2>
+        <div class="pp-table-wrap">
+          <table class="pp-table">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Cliente</th>
+                <th class="num">Valor</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of d.ultimosPagamentos; track p.id) {
+                <tr>
+                  <td>{{ p.pagoEm | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>{{ p.clienteNome }}</td>
+                  <td class="num">{{ p.valor | currency: 'BRL' }}</td>
+                  <td>
+                    <span class="pp-badge pp-badge--ok"
+                      ><mat-icon class="badge-icon">check_circle</mat-icon>Pago</span
+                    >
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="pp-empty">Nenhum pagamento no período.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="pp-grid dash__bottom">
+    <article class="pp-card">
+      <h2 class="pp-card__title">
+        <span><mat-icon>bar_chart</mat-icon>Recebimento do Mês</span>
+        <span class="legend"
+          ><i class="dot dot--blue"></i>Recebido <i class="dot dot--pend"></i>Pendente</span
+        >
+      </h2>
+      <div class="chart" role="img" aria-label="Recebido e pendente por dia">
+        <div class="chart__axis">
+          @for (m of marcas(); track m) {
+            <span>{{ m | currency: 'BRL' : 'symbol' : '1.0-0' }}</span>
+          }
+        </div>
+        <div class="chart__plot">
+          @for (p of d.recebimentoDiario; track p.dia) {
+            <div class="chart__col">
+              <div class="chart__bars">
+                <i
+                  class="bar bar--rec"
+                  [style.height.%]="altura(p.recebido)"
+                  [title]="'Recebido ' + p.recebido"
+                ></i>
+                <i
+                  class="bar bar--pend"
+                  [style.height.%]="altura(p.pendente)"
+                  [title]="'Pendente ' + p.pendente"
+                ></i>
+              </div>
+              <span class="chart__label">{{ p.dia | date: 'dd/MM' }}</span>
+            </div>
+          }
+        </div>
+      </div>
+    </article>
+
+    <article class="pp-card">
+      <h2 class="pp-card__title">
+        <span><mat-icon>apartment</mat-icon>Resumo por Empresa</span>
+        <a routerLink="/empresas">Ver detalhes →</a>
+      </h2>
+      @for (e of d.porEmpresa; track e.empresaId) {
+        <div class="emp">
+          <span class="emp__logo">{{ e.nome.charAt(0) }}</span>
+          <div class="emp__body">
+            <div class="emp__line">
+              <strong>{{ e.nome }}</strong
+              ><strong>{{ e.recebido | currency: 'BRL' }}</strong>
+            </div>
+            <div class="emp__line">
+              <div class="kpi__bar emp__bar">
+                <i class="kpi__bar--blue" [style.width.%]="e.percentual"></i>
+              </div>
+              <span>{{ e.percentual }}%</span>
+            </div>
+          </div>
+        </div>
+      } @empty {
+        <p class="pp-empty">Cadastre uma empresa para ver o resumo.</p>
+      }
+    </article>
+  </section>
+}

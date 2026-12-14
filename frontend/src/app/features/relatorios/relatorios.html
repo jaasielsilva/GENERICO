@@ -1,0 +1,67 @@
+<app-page-header title="Relatórios" subtitle="Entradas do mês por empresa">
+  <input
+    class="pp-input"
+    type="month"
+    [value]="mes()"
+    (change)="mudarMes($any($event.target).value)"
+    aria-label="Mês de referência"
+  />
+</app-page-header>
+
+@if (erro()) {
+  <p class="form-error" role="alert">{{ erro() }}</p>
+}
+
+@if (dados(); as d) {
+  <div class="pp-grid pp-grid--4">
+    <div class="pp-card">
+      <span class="hint">Recebido no mês</span><br /><strong style="font-size: 26px">{{
+        d.recebido.valor | currency: 'BRL'
+      }}</strong>
+    </div>
+    <div class="pp-card">
+      <span class="hint">Mês anterior</span><br /><strong style="font-size: 26px">{{
+        d.recebido.mesAnterior | currency: 'BRL'
+      }}</strong>
+    </div>
+    <div class="pp-card">
+      <span class="hint">Aguardando conferência</span><br /><strong style="font-size: 26px">{{
+        d.reconciliacao.aguardandoConferencia
+      }}</strong>
+    </div>
+  </div>
+
+  <div class="pp-card pp-table-wrap" style="margin-bottom: 14px">
+    <table class="pp-table">
+      <thead>
+        <tr>
+          <th>Empresa</th>
+          <th class="num">Recebido</th>
+          <th class="num">% do total</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (e of d.porEmpresa; track e.empresaId) {
+          <tr>
+            <td>{{ e.nome }}</td>
+            <td class="num">{{ e.recebido | currency: 'BRL' }}</td>
+            <td class="num">{{ e.percentual }}%</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="3" class="pp-empty">Sem empresas cadastradas.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<div class="pp-toolbar">
+  <button type="button" class="pp-btn pp-btn--ghost" (click)="exportarMensalidades()">
+    <mat-icon>download</mat-icon>Exportar mensalidades (CSV)
+  </button>
+  <button type="button" class="pp-btn pp-btn--ghost" (click)="exportarPagamentos()">
+    <mat-icon>download</mat-icon>Exportar pagamentos (CSV)
+  </button>
+</div>

@@ -1,0 +1,70 @@
+<app-page-header title="Mapa de Vagas" subtitle="Clique em uma vaga para alterar o status">
+  <select class="pp-input" aria-label="Empresa" (change)="escolher($any($event.target).value)">
+    @for (e of empresas(); track e.id) {
+      <option [value]="e.id" [selected]="e.id === empresaId()">{{ e.nome }}</option>
+    }
+  </select>
+  @if (isAdmin() && empresaId()) {
+    <input
+      class="pp-input"
+      type="number"
+      min="1"
+      max="1000"
+      style="width: 90px"
+      aria-label="Quantidade de vagas a criar"
+      [value]="quantidade()"
+      (input)="quantidade.set(+$any($event.target).value)"
+    />
+    <button type="button" class="pp-btn pp-btn--ghost" (click)="gerar()">
+      <mat-icon>add</mat-icon>Criar vagas
+    </button>
+  }
+</app-page-header>
+
+@if (erro()) {
+  <p class="form-error" role="alert">{{ erro() }}</p>
+}
+
+<div class="pp-grid pp-grid--4">
+  <div class="pp-card">
+    <span class="hint">Total</span><br /><strong class="num">{{ resumo().total }}</strong>
+  </div>
+  <div class="pp-card">
+    <span class="hint"><i class="dot dot--free"></i>Livres</span><br /><strong class="num">{{
+      resumo().livres
+    }}</strong>
+  </div>
+  <div class="pp-card">
+    <span class="hint"><i class="dot dot--occ"></i>Ocupadas</span><br /><strong class="num">{{
+      resumo().ocupadas
+    }}</strong>
+  </div>
+  <div class="pp-card">
+    <span class="hint"><i class="dot dot--res"></i>Reservadas</span><br /><strong class="num">{{
+      resumo().reservadas
+    }}</strong>
+  </div>
+</div>
+
+<div class="pp-card">
+  <div class="lot">
+    @for (v of vagas(); track v.id) {
+      <button
+        type="button"
+        class="vaga"
+        [class]="'vaga vaga--' + v.status.toLowerCase()"
+        (click)="alternar(v)"
+        [attr.aria-label]="'Vaga ' + v.codigo + ': ' + v.status.toLowerCase()"
+      >
+        {{ v.codigo }}
+      </button>
+    } @empty {
+      <p class="pp-empty">
+        Nenhuma vaga nesta empresa.
+        @if (isAdmin()) {
+          Use "Criar vagas".
+        }
+      </p>
+    }
+  </div>
+</div>
