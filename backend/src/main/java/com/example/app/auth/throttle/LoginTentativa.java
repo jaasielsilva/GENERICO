@@ -63,6 +63,12 @@ public class LoginTentativa {
         this.tentativas++;
     }
 
+    public void decrementar() {
+        if (tentativas > 0) {
+            tentativas--;
+        }
+    }
+
     public void bloquearAte(Instant ate) {
         this.bloqueadoAte = ate;
     }

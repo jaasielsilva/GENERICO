@@ -10,7 +10,14 @@ import java.util.UUID;
 
 public interface SessaoRepository extends JpaRepository<Sessao, UUID> {
 
-    @Query("select count(s) > 0 from Sessao s where s.id = :id and s.revogadaEm is null and s.expiraEm > :agora")
+    /**
+     * Sessao valida = nao revogada, dentro da validade e do limite absoluto, de usuario ativo de tenant ativo.
+     * Uma consulta so (por PK + PKs): desativar usuario ou suspender a organizacao vale na proxima requisicao.
+     */
+    @Query("select count(s) > 0 from Sessao s, Usuario u, Tenant t "
+            + "where s.id = :id and u.id = s.usuarioId and t.id = u.tenantId "
+            + "and s.revogadaEm is null and s.expiraEm > :agora and s.expiraAbsolutoEm > :agora "
+            + "and u.ativo = true and t.ativo = true")
     boolean estaAtiva(@Param("id") UUID id, @Param("agora") Instant agora);
 
     @Modifying

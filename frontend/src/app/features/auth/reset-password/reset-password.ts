@@ -1,13 +1,14 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../core/auth/api-error';
 import { PASSWORD_MAX, PASSWORD_MIN } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AuthPage } from '../../../shared/auth-page/auth-page';
 import { passwordsMatch } from '../../../shared/password-match';
+import { tokenFromUrl } from '../../../shared/url-token';
 
 @Component({
   selector: 'app-reset-password',
@@ -24,8 +25,11 @@ export class ResetPassword {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
 
-  /** Vem de ?token= na URL (withComponentInputBinding). */
-  readonly token = input<string>();
+  private readonly route = inject(ActivatedRoute);
+
+  /** Formato antigo: ?token= na URL (withComponentInputBinding). O novo vem no fragmento (#token=). */
+  readonly queryToken = input<string>(undefined, { alias: 'token' });
+  protected readonly token = computed(() => tokenFromUrl(this.route.snapshot.fragment, this.queryToken()));
 
   protected readonly passwordMin = PASSWORD_MIN;
   protected readonly loading = signal(false);

@@ -8,6 +8,7 @@ import com.example.app.auth.AuthDtos.LoginResponse;
 import com.example.app.auth.AuthDtos.MessageResponse;
 import com.example.app.auth.AuthDtos.MfaDisableRequest;
 import com.example.app.auth.AuthDtos.MfaEnableRequest;
+import com.example.app.auth.AuthDtos.MfaSetupRequest;
 import com.example.app.auth.AuthDtos.MfaSetupResponse;
 import com.example.app.auth.AuthDtos.MfaVerifyRequest;
 import com.example.app.auth.AuthDtos.RecoveryCodesResponse;
@@ -154,8 +155,9 @@ public class AuthController {
     // ---------- MFA (usuario autenticado) ----------
 
     @PostMapping("/mfa/setup")
-    public MfaSetupResponse mfaSetup(@AuthenticationPrincipal AuthPrincipal principal) {
-        var setup = mfa.setup(principal.userId());
+    public MfaSetupResponse mfaSetup(@AuthenticationPrincipal AuthPrincipal principal,
+                                     @Valid @RequestBody MfaSetupRequest request) {
+        var setup = mfa.setup(principal.userId(), request.senha());
         return new MfaSetupResponse(setup.secret(), setup.otpauthUri());
     }
 

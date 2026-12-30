@@ -65,6 +65,8 @@ app:
     access-minutes: ${JWT_ACCESS_MINUTES:15}
   refresh:
     days: ${REFRESH_DAYS:7}
+    # Tempo de vida maximo da sessao desde o login. O refresh renova a sessao, mas nunca alem disso.
+    max-session-days: ${REFRESH_MAX_SESSION_DAYS:30}
     # Cookie Secure exige HTTPS (localhost e excecao nos navegadores modernos). Em producao: true.
     cookie-secure: ${COOKIE_SECURE:true}
     # Tolerancia para duas abas renovarem juntas com o mesmo cookie (ADR 0004). Alem disso, reuso = roubo = sessao revogada.
@@ -82,6 +84,8 @@ app:
   mail:
     from: ${MAIL_FROM:no-reply@localhost}
     log-body: ${MAIL_LOG_BODY:false}
+    # true = nao sobe sem SMTP (SPRING_MAIL_HOST). Use true em producao.
+    required: ${MAIL_REQUIRED:false}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 

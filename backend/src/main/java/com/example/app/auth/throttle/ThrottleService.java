@@ -69,6 +69,29 @@ public class ThrottleService {
         }
     }
 
+    /**
+     * Reserva uma tentativa ANTES do trabalho (atomico: a linha fica travada durante a contagem). Lanca 429 se a chave
+     * ja estava bloqueada ou se esta tentativa passa do limite. Use antes de conferir senha ou codigo, para que
+     * requisicoes paralelas nao passem todas pela checagem antes de a primeira falha ser contada.
+     * Permite exatamente {@code max} tentativas por janela; a seguinte e bloqueada.
+     */
+    public void acquire(String key, int max) {
+        Instant blockedUntil;
+        try {
+            blockedUntil = tx.execute(s -> doAcquire(key, max));
+        } catch (DataIntegrityViolationException racedInsert) {
+            blockedUntil = tx.execute(s -> doAcquire(key, max));
+        }
+        if (blockedUntil != null) {
+            throw new TooManyRequestsException(Duration.between(Instant.now(), blockedUntil).toSeconds() + 1);
+        }
+    }
+
+    /** Devolve uma tentativa reservada por {@link #acquire} (ex.: login certo nao conta no limite por IP). */
+    public void release(String key) {
+        tx.executeWithoutResult(s -> repo.buscarParaAtualizar(key).ifPresent(LoginTentativa::decrementar));
+    }
+
     /** Conta a tentativa e ja lanca 429 se passou do limite: para acoes sensiveis (cadastro, esqueci a senha...). */
     public void consume(String key, int max) {
         hit(key, max);
@@ -89,6 +112,24 @@ public class ThrottleService {
 
     public int maxSensitivePerIp() {
         return cfg.maxSensitivePerIp();
+    }
+
+    /** Devolve o fim do bloqueio se a tentativa foi negada, ou null se foi aceita. */
+    private Instant doAcquire(String key, int max) {
+        Instant now = Instant.now();
+        LoginTentativa t = repo.buscarParaAtualizar(key).orElseGet(() -> repo.saveAndFlush(new LoginTentativa(key, now)));
+        if (t.bloqueadoEm(now)) {
+            return t.getBloqueadoAte();
+        }
+        if (t.getJanelaInicio().plus(Duration.ofMinutes(cfg.windowMinutes())).isBefore(now)) {
+            t.reiniciarJanela(now);
+        }
+        t.incrementar();
+        if (t.getTentativas() > max) {
+            t.bloquearAte(now.plus(Duration.ofMinutes(cfg.lockMinutes())));
+            return t.getBloqueadoAte();
+        }
+        return null;
     }
 
     private void doHit(String key, int max) {

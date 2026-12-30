@@ -16,6 +16,7 @@ import com.example.app.security.JwtService;
 import com.example.app.shared.BusinessException;
 import com.example.app.shared.RequestInfo;
 import com.example.app.tenant.TenantContext;
+import com.example.app.tenant.TenantRepository;
 import com.example.app.user.Papel;
 import com.example.app.user.Usuario;
 import com.example.app.user.UsuarioRepository;
@@ -51,13 +52,14 @@ class AuthServiceTest {
     private AccountMailer mailer;
     private JwtService jwt;
     private RegistrationWriter registrationWriter;
+    private TenantRepository tenants;
 
     private AuthService service(boolean registrationEnabled) {
         AppProperties props = TestProps.app(registrationEnabled);
         RequestInfo request = mock(RequestInfo.class);
         when(request.ip()).thenReturn("10.0.0.1");
         return new AuthService(repo, encoder, jwt, sessions, throttle, audit, request, mfa, tokens, mailer, props,
-                registrationWriter);
+                registrationWriter, tenants);
     }
 
     @BeforeEach
@@ -75,6 +77,8 @@ class AuthServiceTest {
         mailer = mock(AccountMailer.class);
         jwt = new JwtService(TestProps.app(true));
         registrationWriter = mock(RegistrationWriter.class);
+        tenants = mock(TenantRepository.class);
+        when(tenants.isAtivo(any())).thenReturn(true);
     }
 
     private Usuario user(boolean verified, boolean mfaOn) {
@@ -108,7 +112,7 @@ class AuthServiceTest {
         assertThat(request.getValue().nome()).isEqualTo("  Joao ");
         assertThat(request.getValue().organizacao()).isEqualTo("  Org ");
         assertThat(encoder.matches("senha-forte-123", hash.getValue())).isTrue();
-        verify(mailer).sendVerification(eq("joao@x.com"), eq("Joao"), eq("tok-123"));
+        verify(mailer).sendVerification(eq("joao@x.com"), eq("tok-123"));
     }
 
     @Test
@@ -133,8 +137,9 @@ class AuthServiceTest {
                         assertThat(e.getMessage()).isEqualTo("Credenciais invalidas");
                     });
         }
-        // 2 falhas x (chave de e-mail + chave de IP)
-        verify(throttle, org.mockito.Mockito.times(4)).hit(anyString(), anyInt());
+        // 2 tentativas x (chave de IP + chave de e-mail), reservadas ANTES de conferir a senha
+        verify(throttle, org.mockito.Mockito.times(4)).acquire(anyString(), anyInt());
+        verify(throttle, never()).reset(anyString());
         verify(audit, org.mockito.Mockito.times(2)).falha(eq(TipoEvento.LOGIN_FALHA), any(), any(), anyString(), anyString());
         verify(sessions, never()).start(any());
     }
@@ -174,6 +179,7 @@ class AuthServiceTest {
         assertThat(outcome.mfaRequired()).isFalse();
         assertThat(outcome.tokens()).isEqualTo(issued);
         verify(throttle).reset(ThrottleService.emailKey("login", "a@b.com"));
+        verify(throttle).release(ThrottleService.ipKey("login", "10.0.0.1"));
         verify(audit).sucesso(eq(TipoEvento.LOGIN_SUCESSO), eq(10L), eq(1L), any());
     }
 }

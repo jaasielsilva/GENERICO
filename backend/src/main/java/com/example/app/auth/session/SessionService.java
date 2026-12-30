@@ -8,6 +8,7 @@ import com.example.app.security.JwtService;
 import com.example.app.shared.BusinessException;
 import com.example.app.shared.Hashing;
 import com.example.app.shared.RequestInfo;
+import com.example.app.tenant.TenantRepository;
 import com.example.app.user.Usuario;
 import com.example.app.user.UsuarioRepository;
 import org.springframework.stereotype.Service;
@@ -33,19 +34,25 @@ public class SessionService {
     private final JwtService jwt;
     private final AuditService audit;
     private final RequestInfo request;
+    private final TenantRepository tenants;
     private final Duration refreshTtl;
+    /** Tempo de vida maximo de uma sessao, contado do login. */
+    private final Duration maxSession;
     /** Tolerancia para duas abas do mesmo navegador renovarem ao mesmo tempo com o mesmo cookie. */
     private final Duration reuseGrace;
 
     public SessionService(SessaoRepository sessoes, RefreshTokenRepository refreshTokens, UsuarioRepository usuarios,
-                          JwtService jwt, AuditService audit, RequestInfo request, AppProperties props) {
+                          JwtService jwt, AuditService audit, RequestInfo request, TenantRepository tenants,
+                          AppProperties props) {
         this.sessoes = sessoes;
         this.refreshTokens = refreshTokens;
         this.usuarios = usuarios;
         this.jwt = jwt;
         this.audit = audit;
         this.request = request;
+        this.tenants = tenants;
         this.refreshTtl = Duration.ofDays(props.refresh().days());
+        this.maxSession = Duration.ofDays(props.refresh().maxSessionDays());
         this.reuseGrace = Duration.ofSeconds(props.refresh().reuseGraceSeconds());
     }
 
@@ -55,7 +62,8 @@ public class SessionService {
     @Transactional
     public IssuedTokens start(Usuario u) {
         Instant now = Instant.now();
-        Sessao s = sessoes.save(new Sessao(u.getId(), now.plus(refreshTtl), request.ip(), request.userAgent()));
+        Sessao s = sessoes.save(new Sessao(u.getId(), now.plus(refreshTtl), now.plus(maxSession),
+                request.ip(), request.userAgent()));
         return issue(u, s, now);
     }
 
@@ -72,23 +80,26 @@ public class SessionService {
                 .orElseThrow(() -> BusinessException.unauthorized("Sessao expirada"));
         Usuario user = usuarios.findById(sessao.getUsuarioId()).orElse(null);
 
-        if (!sessao.estaAtiva(now) || token.getExpiraEm().isBefore(now) || user == null || !user.isAtivo()) {
+        if (!sessao.estaAtiva(now) || token.getExpiraEm().isBefore(now) || user == null || !user.isAtivo()
+                || !tenants.isAtivo(user.getTenantId())) {
             throw BusinessException.unauthorized("Sessao expirada");
         }
-        if (token.getUsadoEm() != null) {
-            if (token.getUsadoEm().isBefore(now.minus(reuseGrace))) {
-                sessao.revogar(now);
-                audit.falha(TipoEvento.REFRESH_REUSO, user.getId(), user.getTenantId(), null,
-                        "refresh token reutilizado: sessao revogada");
-                throw BusinessException.unauthorized("Sessao expirada");
-            }
-            // Dentro do grace period: tolerancia para abas concorrentes (ADR 0004).
-            // Auditado como aviso para deteccao de anomalias (pico = possivel roubo de cookie).
-            audit.falha(TipoEvento.REFRESH_REUSO_GRACE, user.getId(), user.getTenantId(), null,
-                    "refresh token reutilizado dentro do grace period");
-        } else {
-            token.marcarUsado(now);
+        // Marca o token como usado de forma atomica: se outra requisicao ganhou a corrida, segue como reuso.
+        if (token.getUsadoEm() == null && refreshTokens.marcarUsado(token.getId(), now) == 1) {
+            sessao.estenderAte(now.plus(refreshTtl));
+            return issue(user, sessao, now);
         }
+        // Token ja usado. Dentro da tolerancia (abas concorrentes, ADR 0004) segue, auditado como aviso;
+        // fora dela e sinal de roubo: a sessao inteira cai.
+        Instant usadoEm = token.getUsadoEm() != null ? token.getUsadoEm() : now;
+        if (usadoEm.isBefore(now.minus(reuseGrace))) {
+            sessao.revogar(now);
+            audit.falha(TipoEvento.REFRESH_REUSO, user.getId(), user.getTenantId(), null,
+                    "refresh token reutilizado: sessao revogada");
+            throw BusinessException.unauthorized("Sessao expirada");
+        }
+        audit.falha(TipoEvento.REFRESH_REUSO_GRACE, user.getId(), user.getTenantId(), null,
+                "refresh token reutilizado dentro do grace period");
         sessao.estenderAte(now.plus(refreshTtl));
         return issue(user, sessao, now);
     }
@@ -124,8 +135,10 @@ public class SessionService {
 
     private IssuedTokens issue(Usuario u, Sessao s, Instant now) {
         String raw = Hashing.randomToken(32);
-        refreshTokens.save(new RefreshToken(s.getId(), Hashing.sha256Hex(raw), now.plus(refreshTtl)));
+        // O refresh token (e o cookie) vivem no maximo ate a sessao expirar.
+        Instant expira = s.getExpiraEm();
+        refreshTokens.save(new RefreshToken(s.getId(), Hashing.sha256Hex(raw), expira));
         String access = jwt.generateAccess(new AuthPrincipal(u.getId(), u.getEmail(), u.getPapel(), u.getTenantId(), s.getId()));
-        return new IssuedTokens(access, jwt.accessSeconds(), raw, refreshTtl);
+        return new IssuedTokens(access, jwt.accessSeconds(), raw, Duration.between(now, expira));
     }
 }

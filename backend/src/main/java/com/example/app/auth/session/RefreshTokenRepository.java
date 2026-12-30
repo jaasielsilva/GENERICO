@@ -12,6 +12,11 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
+    /** Marca como usado de forma atomica: so uma requisicao concorrente consegue (retorna 1). */
+    @Modifying
+    @Query("update RefreshToken r set r.usadoEm = :agora where r.id = :id and r.usadoEm is null")
+    int marcarUsado(@Param("id") Long id, @Param("agora") Instant agora);
+
     @Modifying
     @Query("delete from RefreshToken r where r.expiraEm < :limite")
     int apagarExpiradosAntesDe(@Param("limite") Instant limite);

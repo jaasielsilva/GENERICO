@@ -34,7 +34,12 @@ public record AppProperties(
         }
     }
 
-    public record Refresh(@Positive long days, boolean cookieSecure, @PositiveOrZero long reuseGraceSeconds) {
+    /**
+     * @param days               validade do refresh (renovada a cada uso)
+     * @param maxSessionDays     tempo de vida maximo da sessao desde o login; o refresh nunca passa disso
+     */
+    public record Refresh(@Positive long days, @Positive long maxSessionDays, boolean cookieSecure,
+                          @PositiveOrZero long reuseGraceSeconds) {
     }
 
     public record Throttle(
@@ -56,6 +61,7 @@ public record AppProperties(
         }
     }
 
-    public record Mail(@NotBlank String from, boolean logBody) {
+    /** @param required true = a aplicacao nao sobe sem SMTP configurado (use em producao). */
+    public record Mail(@NotBlank String from, boolean logBody, boolean required) {
     }
 }

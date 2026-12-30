@@ -63,7 +63,7 @@ public class AccountService {
         throttle.consume(ThrottleService.emailKey("resend", email), 3);
         usuarios.findByEmail(email).filter(u -> u.isAtivo() && !u.isEmailVerificado()).ifPresent(u -> {
             String token = tokens.emitir(u.getId(), TipoToken.VERIFICACAO_EMAIL, Duration.ofHours(24));
-            mailer.sendVerification(u.getEmail(), u.getNome(), token);
+            mailer.sendVerification(u.getEmail(), token);
         });
     }
 
@@ -75,7 +75,7 @@ public class AccountService {
         throttle.consume(ThrottleService.emailKey("forgot", email), 3);
         usuarios.findByEmail(email).filter(Usuario::isAtivo).ifPresent(u -> {
             String token = tokens.emitir(u.getId(), TipoToken.RESET_SENHA, Duration.ofHours(1));
-            mailer.sendPasswordReset(u.getEmail(), u.getNome(), token);
+            mailer.sendPasswordReset(u.getEmail(), token);
             audit.sucesso(TipoEvento.SENHA_RESET_SOLICITADO, u.getId(), u.getTenantId(), null);
         });
     }
@@ -91,6 +91,7 @@ public class AccountService {
         u.marcarEmailVerificado(); // quem recebeu o link no e-mail provou ter acesso a ele
         sessions.revokeAll(u.getId()); // derruba todos os dispositivos: a senha antiga pode estar comprometida
         audit.sucesso(TipoEvento.SENHA_REDEFINIDA, u.getId(), u.getTenantId(), null);
+        mailer.sendSecurityNotice(u.getEmail(), "A senha da sua conta foi redefinida pelo link de recuperacao.");
     }
 
     @Transactional
@@ -106,5 +107,6 @@ public class AccountService {
         u.definirSenhaHash(encoder.encode(novaSenha));
         sessions.revokeOthers(u.getId(), principal.sessionId()); // mantem so esta sessao
         audit.sucesso(TipoEvento.SENHA_ALTERADA, u.getId(), u.getTenantId(), null);
+        mailer.sendSecurityNotice(u.getEmail(), "A senha da sua conta foi alterada.");
     }
 }

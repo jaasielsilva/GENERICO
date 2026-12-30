@@ -70,8 +70,10 @@ A casca é um projeto-base para novos produtos. Inclui autenticação, multi-ten
 - **Cadastro** (desabilitado por padrão; controlado por `REGISTRATION_ENABLED`), com validação e senha de 10 a 72 caracteres. Cada cadastro habilitado cria um tenant; a primeira conta recebe `ADMIN` dentro dele. Papel e tenant são definidos no servidor.
 - **Confirmação de e-mail obrigatória** antes do primeiro login (link de uso único, 24 h).
 - **Login** com mensagem de erro única (não revela se o e-mail existe) e tempo de resposta igualado.
-- **MFA (TOTP)**: configuração por QR code/chave manual, 8 códigos de recuperação (mostrados uma vez), login em duas etapas, desativação com senha + código.
-- **Sessões**: access token de 15 min + refresh token rotativo (cookie `HttpOnly`); logout imediato; "sair de todos os dispositivos".
+- **MFA (TOTP)**: configuração (exige a senha atual) por QR code/chave manual, 8 códigos de recuperação (mostrados uma vez), login em duas etapas, desativação com senha + código.
+- **Sessões**: access token de 15 min + refresh token rotativo (cookie `HttpOnly`); logout imediato; "sair de todos os dispositivos". Tempo de vida **máximo** de 30 dias desde o login (`REFRESH_MAX_SESSION_DAYS`): o refresh nunca estende além disso.
+- **Organização suspensa ou usuário desativado** perdem o acesso na próxima requisição (`tenant.ativo`/`usuario.ativo` conferidos junto da sessão); login de organização suspensa responde 423.
+- **Avisos por e-mail** quando a senha é trocada/redefinida e quando o MFA é ativado/desativado. Os links de e-mail levam o token no fragmento (`#token=`), que não chega ao servidor nem ao log do nginx.
 - **Recuperação de senha** por e-mail (link de uso único, 1 h) — derruba todas as sessões.
 - **Troca de senha** autenticada — mantém só a sessão atual.
 
@@ -102,7 +104,7 @@ Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): ca
 
 | # | Controle | Como funciona | Evidência |
 |---|---|---|---|
-| 1 | **Limite de tentativas** | 5 falhas por e-mail / 30 por IP em 15 min → bloqueio de 15 min (HTTP 429 + `Retry-After`), guardado no banco (vale com várias instâncias). Vale também para e-mails inexistentes. nginx: 10 req/s por IP em `/api/v1/auth/` | Testes `cincoSenhasErradasBloqueiam…`, `emailInexistenteTambemEBloqueado…`, `throttleServiceBloqueia…`; teste manual: 120 requisições paralelas → 60 × `200` e 60 × `429` |
+| 1 | **Limite de tentativas** | 5 tentativas por e-mail / 30 por IP em 15 min → bloqueio de 15 min (HTTP 429 + `Retry-After`), guardado no banco (vale com várias instâncias). A tentativa é contada **antes** de conferir a senha (atômico, com trava de linha): requisições paralelas não furam o limite. Vale também para e-mails inexistentes. nginx: 10 req/s por IP em `/api/v1/auth/` | Testes `cincoSenhasErradasBloqueiam…`, `emailInexistenteTambemEBloqueado…`, `throttleServiceBloqueia…`; teste manual: 120 requisições paralelas → 60 × `200` e 60 × `429` |
 | 2 | **Logout real e refresh** | Sessão no banco; cada request confere se ela está ativa; refresh de uso único e rotativo; reuso = sessão revogada | `logoutInvalidaOAccessTokenNaHora…`, `logoutAllDerruba…`, `refreshRotacionaOTokenEReusoDoAntigoRevoga…`, `esqueciASenhaRedefineDerrubaSessoes…`, `trocarSenhaMantemSoASessaoAtual` |
 | 3 | **Token fora do alcance do JavaScript** | Access token só em memória; refresh em cookie `HttpOnly; SameSite=Strict` | Teste manual no navegador: `localStorage` só tem `app.theme`, `sessionStorage` vazio, `document.cookie` vazio; sessão restaurada após recarregar; teste unitário confirma ausência de storage |
 | 4 | **Recuperação de senha, e-mail verificado, MFA, cadastro controlável** | Ver §4.1 | `cadastroExigeVerificacaoDeEmail…`, `esqueciASenha…` (incl. e-mail inexistente = resposta idêntica, sem envio), `mfaLoginExige…`, `tokenMfaNaoAbreRotasProtegidas`, `codigoDeRecuperacaoFuncionaUmaUnicaVez`, `desativarMfaExigeSenhaECodigo`, `RegistrationDisabledIntegrationTest`; TOTP validado contra os vetores da RFC 6238 (`TotpServiceTest`) |

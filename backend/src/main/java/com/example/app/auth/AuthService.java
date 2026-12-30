@@ -17,6 +17,7 @@ import com.example.app.security.AuthPrincipal;
 import com.example.app.security.JwtService;
 import com.example.app.shared.BusinessException;
 import com.example.app.shared.RequestInfo;
+import com.example.app.tenant.TenantRepository;
 import com.example.app.user.Usuario;
 import com.example.app.user.UsuarioRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -43,13 +44,14 @@ public class AuthService {
     private final AccountMailer mailer;
     private final AppProperties props;
     private final RegistrationWriter registrationWriter;
+    private final TenantRepository tenants;
     // Hash descartavel: gasta o mesmo tempo de BCrypt quando o e-mail nao existe (evita enumeracao por timing).
     private final String dummyHash;
 
     public AuthService(UsuarioRepository usuarios, PasswordEncoder encoder, JwtService jwt, SessionService sessions,
                        ThrottleService throttle, AuditService audit, RequestInfo request, MfaService mfa,
                        TokenAcaoService tokens, AccountMailer mailer, AppProperties props,
-                       RegistrationWriter registrationWriter) {
+                       RegistrationWriter registrationWriter, TenantRepository tenants) {
         this.usuarios = usuarios;
         this.encoder = encoder;
         this.jwt = jwt;
@@ -62,6 +64,7 @@ public class AuthService {
         this.mailer = mailer;
         this.props = props;
         this.registrationWriter = registrationWriter;
+        this.tenants = tenants;
         this.dummyHash = encoder.encode(UUID.randomUUID().toString());
     }
 
@@ -95,23 +98,26 @@ public class AuthService {
             return;
         }
         String token = tokens.emitir(u.getId(), TipoToken.VERIFICACAO_EMAIL, Duration.ofHours(24));
-        mailer.sendVerification(u.getEmail(), u.getNome(), token);
+        mailer.sendVerification(u.getEmail(), token);
         audit.sucesso(TipoEvento.CADASTRO, u.getId(), u.getTenantId(), null);
     }
 
-    @Transactional
+    /**
+     * Sem @Transactional de proposito: o limite de tentativas e a auditoria usam transacoes proprias. Com uma
+     * transacao externa aberta, cada login seguraria 2 conexoes do pool e uma rajada de logins em paralelo
+     * esgotaria o pool (a API inteira travaria). Cada passo aqui usa uma conexao por vez.
+     */
     public LoginOutcome login(LoginRequest req) {
         String email = normalize(req.email());
         String emailKey = ThrottleService.emailKey("login", email);
         String ipKey = ThrottleService.ipKey("login", request.ip());
-        throttle.assertNotBlocked(emailKey, ipKey);
+        // A tentativa e contada ANTES de conferir a senha: requisicoes paralelas nao furam o limite.
+        acquireBoth(ipKey, throttle.maxLoginPerIp(), emailKey, throttle.maxLoginPerEmail());
 
         Usuario u = usuarios.findByEmail(email).orElse(null);
         boolean passwordOk = encoder.matches(req.senha(), u != null ? u.getSenhaHash() : dummyHash);
         // Mensagem unica para e-mail inexistente, senha errada ou usuario inativo (nao revela qual).
         if (u == null || !passwordOk || !u.isAtivo()) {
-            throttle.hit(emailKey, throttle.maxLoginPerEmail());
-            throttle.hit(ipKey, throttle.maxLoginPerIp());
             audit.falha(TipoEvento.LOGIN_FALHA, u != null ? u.getId() : null, u != null ? u.getTenantId() : null,
                     email, "credenciais invalidas");
             throw BusinessException.unauthorized("Credenciais invalidas");
@@ -120,33 +126,37 @@ public class AuthService {
             audit.falha(TipoEvento.LOGIN_FALHA, u.getId(), u.getTenantId(), email, "e-mail nao verificado");
             throw BusinessException.forbidden("Confirme seu e-mail antes de entrar");
         }
+        exigirTenantAtivo(u, email);
+        throttle.reset(emailKey);
+        throttle.release(ipKey);
         if (u.isMfaAtivo()) {
             audit.sucesso(TipoEvento.LOGIN_MFA_PENDENTE, u.getId(), u.getTenantId(), "senha correta, aguardando MFA");
             return new LoginOutcome(null, jwt.generateMfaToken(u.getId()));
         }
-        throttle.reset(emailKey);
         return complete(u);
     }
 
-    /** Segundo passo do login quando o MFA esta ativo. */
-    @Transactional
+    /** Segundo passo do login quando o MFA esta ativo. Sem @Transactional pelo mesmo motivo do login(). */
     public LoginOutcome verifyMfa(String mfaToken, String codigo) {
         Long userId = jwt.parseMfaToken(mfaToken)
                 .orElseThrow(() -> BusinessException.unauthorized("Verificacao expirada. Entre novamente."));
         String userKey = ThrottleService.userKey("mfa", userId);
         String ipKey = ThrottleService.ipKey("mfa", request.ip());
-        throttle.assertNotBlocked(userKey, ipKey);
+        acquireBoth(ipKey, throttle.maxLoginPerIp(), userKey, throttle.maxLoginPerEmail());
 
-        Usuario u = usuarios.findById(userId).filter(Usuario::isAtivo)
+        MfaService.LoginCheck check = mfa.checkLoginCode(userId, codigo)
                 .orElseThrow(() -> BusinessException.unauthorized("Verificacao expirada. Entre novamente."));
-        if (!u.isMfaAtivo() || !mfa.verifyCode(u, codigo)) {
-            throttle.hit(userKey, throttle.maxLoginPerEmail());
-            throttle.hit(ipKey, throttle.maxLoginPerIp());
+        Usuario u = check.user();
+        if (check.result() == MfaService.CodeResult.INVALID) {
             audit.falha(TipoEvento.MFA_FALHA, u.getId(), u.getTenantId(), null, "codigo MFA invalido no login");
             throw BusinessException.unauthorized("Codigo invalido");
         }
+        if (check.result() == MfaService.CodeResult.RECOVERY) {
+            audit.sucesso(TipoEvento.MFA_CODIGO_RECUPERACAO_USADO, u.getId(), u.getTenantId(), null);
+        }
+        exigirTenantAtivo(u, null);
         throttle.reset(userKey);
-        throttle.reset(ThrottleService.emailKey("login", u.getEmail()));
+        throttle.release(ipKey);
         return complete(u);
     }
 
@@ -178,6 +188,25 @@ public class AuthService {
                 .filter(Usuario::isAtivo)
                 .map(AuthService::toResponse)
                 .orElseThrow(() -> BusinessException.unauthorized("Usuario nao encontrado"));
+    }
+
+    /** Reserva uma tentativa nas duas chaves; se a segunda negar, devolve a primeira. */
+    private void acquireBoth(String ipKey, int maxIp, String subjectKey, int maxSubject) {
+        throttle.acquire(ipKey, maxIp);
+        try {
+            throttle.acquire(subjectKey, maxSubject);
+        } catch (RuntimeException ex) {
+            throttle.release(ipKey);
+            throw ex;
+        }
+    }
+
+    /** Organizacao suspensa (ex.: inadimplencia) nao entra, mesmo com senha e MFA corretos. */
+    private void exigirTenantAtivo(Usuario u, String email) {
+        if (!tenants.isAtivo(u.getTenantId())) {
+            audit.falha(TipoEvento.LOGIN_FALHA, u.getId(), u.getTenantId(), email, "organizacao suspensa");
+            throw BusinessException.locked("O acesso desta organizacao esta suspenso. Fale com o suporte.");
+        }
     }
 
     private LoginOutcome complete(Usuario u) {

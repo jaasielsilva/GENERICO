@@ -4,6 +4,7 @@ import com.example.app.audit.AuditService;
 import com.example.app.audit.TipoEvento;
 import com.example.app.auth.throttle.ThrottleService;
 import com.example.app.config.AppProperties;
+import com.example.app.mail.AccountMailer;
 import com.example.app.shared.BusinessException;
 import com.example.app.shared.Hashing;
 import com.example.app.user.Usuario;
@@ -31,11 +32,12 @@ public class MfaService {
     private final PasswordEncoder encoder;
     private final AuditService audit;
     private final ThrottleService throttle;
+    private final AccountMailer mailer;
     private final String issuer;
 
     public MfaService(UsuarioRepository usuarios, MfaRecoveryCodeRepository recoveryCodes, TotpService totp,
                       SecretCipher cipher, PasswordEncoder encoder, AuditService audit, ThrottleService throttle,
-                      AppProperties props) {
+                      AccountMailer mailer, AppProperties props) {
         this.usuarios = usuarios;
         this.recoveryCodes = recoveryCodes;
         this.totp = totp;
@@ -43,18 +45,31 @@ public class MfaService {
         this.encoder = encoder;
         this.audit = audit;
         this.throttle = throttle;
+        this.mailer = mailer;
         this.issuer = props.mfa().issuer();
     }
 
     public record Setup(String secret, String otpauthUri) {
     }
 
-    /** Gera um segredo novo (ainda inativo). O MFA so passa a valer depois de confirmar um codigo em enable(). */
+    /**
+     * Gera um segredo novo (ainda inativo). Exige a senha atual: sem isso, quem pegasse uma sessao aberta (ou um
+     * access token roubado) poderia ligar o MFA com o proprio celular e trancar o dono fora da conta.
+     * O MFA so passa a valer depois de confirmar um codigo em enable().
+     */
     @Transactional
-    public Setup setup(Long userId) {
+    public Setup setup(Long userId, String senha) {
+        String key = ThrottleService.userKey("mfa", userId);
+        throttle.assertNotBlocked(key);
         Usuario u = load(userId);
         if (u.isMfaAtivo()) {
             throw BusinessException.conflict("O MFA ja esta ativo. Desative-o antes de configurar de novo.");
+        }
+        if (senha == null || !encoder.matches(senha, u.getSenhaHash())) {
+            throttle.hit(key, throttle.maxLoginPerEmail());
+            audit.falha(TipoEvento.MFA_FALHA, u.getId(), u.getTenantId(), null, "senha errada ao configurar o MFA");
+            // 400 (e nao 401): 401 faria o frontend achar que a sessao expirou.
+            throw BusinessException.badRequest("Senha incorreta");
         }
         byte[] secret = totp.newSecret();
         u.iniciarConfiguracaoMfa(cipher.encrypt(secret));
@@ -79,6 +94,7 @@ public class MfaService {
         u.ativarMfa(step.getAsLong());
         List<String> codes = generateRecoveryCodes(u.getId());
         audit.sucesso(TipoEvento.MFA_HABILITADO, u.getId(), u.getTenantId(), null);
+        mailer.sendSecurityNotice(u.getEmail(), "A verificacao em duas etapas (MFA) da sua conta foi ativada.");
         return codes;
     }
 
@@ -91,34 +107,59 @@ public class MfaService {
         if (!u.isMfaAtivo()) {
             throw BusinessException.conflict("O MFA nao esta ativo.");
         }
-        if (!encoder.matches(senha, u.getSenhaHash()) || !verifyCode(u, code)) {
+        CodeResult result = encoder.matches(senha, u.getSenhaHash()) ? verifyCode(u, code) : CodeResult.INVALID;
+        if (result == CodeResult.RECOVERY) {
+            audit.sucesso(TipoEvento.MFA_CODIGO_RECUPERACAO_USADO, u.getId(), u.getTenantId(), null);
+        }
+        if (result == CodeResult.INVALID) {
             throttle.hit(key, throttle.maxLoginPerEmail());
             audit.falha(TipoEvento.MFA_FALHA, u.getId(), u.getTenantId(), null, "tentativa de desativar o MFA");
-            throw BusinessException.unauthorized("Senha ou codigo invalido");
+            // 400 (e nao 401): 401 faria o frontend achar que a sessao expirou e desconectar o usuario.
+            throw BusinessException.badRequest("Senha ou codigo invalido");
         }
         u.desativarMfa();
         recoveryCodes.apagarDoUsuario(u.getId());
         audit.sucesso(TipoEvento.MFA_DESABILITADO, u.getId(), u.getTenantId(), null);
+        mailer.sendSecurityNotice(u.getEmail(), "A verificacao em duas etapas (MFA) da sua conta foi desativada.");
+    }
+
+    /** Resultado da conferencia de um codigo do segundo fator. */
+    public enum CodeResult { TOTP, RECOVERY, INVALID }
+
+    /** Usuario e resultado da conferencia no login. */
+    public record LoginCheck(Usuario user, CodeResult result) {
+    }
+
+    /**
+     * Segundo passo do login numa transacao CURTA e sem auditoria dentro dela: quem chama audita depois.
+     * Assim cada requisicao usa uma conexao do pool por vez e uma rajada de tentativas nao esgota o pool.
+     * Devolve vazio se o usuario nao existe, esta inativo ou nao tem MFA.
+     */
+    @Transactional
+    public java.util.Optional<LoginCheck> checkLoginCode(Long userId, String code) {
+        return usuarios.findById(userId)
+                .filter(Usuario::isAtivo)
+                .filter(Usuario::isMfaAtivo)
+                .map(u -> new LoginCheck(u, verifyCode(u, code)));
     }
 
     /** Confere TOTP (com protecao contra replay) ou codigo de recuperacao (uso unico). Deve rodar numa transacao. */
-    public boolean verifyCode(Usuario u, String code) {
+    CodeResult verifyCode(Usuario u, String code) {
         if (code == null || u.getMfaSegredo() == null) {
-            return false;
+            return CodeResult.INVALID;
         }
         String normalized = code.trim();
         OptionalLong step = totp.verify(cipher.decrypt(u.getMfaSegredo()), normalized, u.getMfaUltimoPasso(), Instant.now());
         if (step.isPresent()) {
             u.registrarPassoMfa(step.getAsLong());
-            return true;
+            return CodeResult.TOTP;
         }
         String recovery = normalized.toUpperCase(Locale.ROOT).replace("-", "").replace(" ", "");
         if (recovery.length() == 10
                 && recoveryCodes.consumir(u.getId(), Hashing.sha256Hex(recovery), Instant.now()) == 1) {
-            audit.sucesso(TipoEvento.MFA_CODIGO_RECUPERACAO_USADO, u.getId(), u.getTenantId(), null);
-            return true;
+            return CodeResult.RECOVERY;
         }
-        return false;
+        return CodeResult.INVALID;
     }
 
     private List<String> generateRecoveryCodes(Long userId) {

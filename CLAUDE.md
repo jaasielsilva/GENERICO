@@ -44,6 +44,8 @@ cd frontend && npx ng test --watch=false && npx ng build
 8. Sem segredos no código, no `application.yml`, em logs ou commits. Configuração só por variável de ambiente.
 9. Erros saem como `ApiError` via `GlobalExceptionHandler`; nunca devolva stack trace, SQL ou mensagem de exceção interna.
 10. Eventos de segurança novos vão para `AuditService` (nunca registrar senha/token/segredo no detalhe).
+    `AuditService` e `ThrottleService` abrem transação própria (`REQUIRES_NEW`): não os chame de dentro de um método `@Transactional` em fluxo público e concorrente (login, MFA), senão cada requisição segura 2 conexões e uma rajada esgota o pool. Faça a parte transacional num método curto e audite depois (veja `AuthService.verifyMfa`).
+    Em endpoint autenticado, senha ou código errado responde **400**, nunca 401: o frontend trata 401 como sessão expirada e desconecta o usuário.
 11. Todo código novo de regra de negócio vem com teste. Teste negativo (sem permissão, entrada inválida, outro tenant) vale tanto quanto o caminho feliz.
 12. Decisão arquitetural relevante vira ADR em `docs/adr/`. Atualize `docs/ESTADO-ATUAL.md` quando o estado mudar.
 13. O app roda no banco com o usuário `app_runtime` (sem DDL; sem UPDATE/DELETE na auditoria). Mudou permissão? Edite `database/post/grants.sql`.

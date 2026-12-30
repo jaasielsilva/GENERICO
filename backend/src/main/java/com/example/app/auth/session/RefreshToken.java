@@ -43,8 +43,8 @@ public class RefreshToken {
         this.expiraEm = expiraEm;
     }
 
-    public void marcarUsado(Instant agora) {
-        this.usadoEm = agora;
+    public Long getId() {
+        return id;
     }
 
     public UUID getSessaoId() {
