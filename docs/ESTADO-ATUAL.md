@@ -96,7 +96,9 @@ Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): ca
 
 ### 4.6 Operação
 - Limpeza diária (03:30) de sessões/tokens/tentativas expirados (`HousekeepingJob`); a auditoria **não** é apagada.
-- `GET /actuator/health` para monitoramento.
+- `GET /actuator/health` para monitoramento. No perfil `prod`, o Actuator fica na porta interna 8081, com métricas do Prometheus (`/actuator/prometheus`: requisições, pool do Hikari, JVM). Na porta da API essas métricas exigem login.
+- Produção num servidor: `docker-compose.prod.yml` (só o nginx publica portas; nginx e API sem root, somente leitura, sem capacidades do Linux; reinício automático; healthchecks). Backup: `scripts/backup-db.sh` (completo, com CHECKSUM, conferido e com retenção), testado com restauração.
+- Fontes e ícones servidos pelo próprio site (pacotes `@fontsource`): nenhuma chamada ao Google Fonts, CSP sem domínios de terceiros. Isso também corrigiu os ícones, que antes apareciam como texto (a fonte carregada não batia com a classe usada pelo `mat-icon`).
 
 ---
 
@@ -202,7 +204,8 @@ Obrigatórias no backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥ 
 | `AuthServiceTest` | 7 | regras de cadastro/login com dependências simuladas |
 | `TotpServiceTest` | 7 | vetores da RFC 6238, janela, replay, Base32, URI `otpauth` |
 | `SecretCipherTest` | 4 | AES-GCM, IV aleatório, adulteração, chave inválida |
-| `AuthIntegrationTest` | 31 | fluxos completos em SQL Server real (§5), incluindo 20 logins em paralelo, sessão com limite absoluto e organização suspensa |
+| `AuthIntegrationTest` | 33 | fluxos completos em SQL Server real (§5), incluindo 20 logins em paralelo, rajada de 40 pedidos sem login sem esgotar o pool (pentest PT-A01), ADMIN rebaixado perdendo acesso na hora, sessão com limite absoluto e organização suspensa |
+| `DatabasePermissionsIntegrationTest` | 4 | a API roda como `app_runtime`: sem DDL, sem alterar a auditoria, sem escrever em `schema_version` |
 | `ArchitectureTest` | 5 | regras do `CLAUDE.md` (controller sem repositório nem transação, entidade de negócio com tenant, sem `EntityManager.find`, `UsuarioRepository` só em auth/user) |
 | `AccountMailerTest` / `HousekeepingJobIntegrationTest` | 3 / 1 | token no fragmento do link, aviso de segurança, máscara de e-mail; limpeza diária preserva a auditoria |
 | `RegistrationDisabledIntegrationTest` | 1 | cadastro desligado |
@@ -270,11 +273,12 @@ Resultado: **0 HIGH/CRITICAL** no JAR e em `npm audit` (inclusive dependências 
 - **Aplicativo autenticador real** (Google/Microsoft Authenticator no celular): o TOTP foi validado pelos vetores da RFC 6238 e por um gerador independente, não por um app real.
 - **E-mail real**: só Mailpit (SMTP de testes). Entregabilidade, SPF/DKIM/DMARC e provedores reais não foram testados.
 - **HTTPS no navegador**: validado com `curl` e certificado autoassinado; o navegador não foi usado nesse modo.
-- **Execução agendada do CI** (toda segunda, 09:00 UTC): configurada, mas ainda não houve uma execução agendada. O Trivy do CI usa a versão fixa 0.58.0 (precisa ser atualizada manualmente de tempos em tempos).
+- **Execução agendada do CI** (toda segunda, 09:00 UTC): configurada, mas ainda não houve uma execução agendada. Trivy, Gitleaks e Semgrep usam versões fixas no `ci.yml` (atualize de tempos em tempos; as actions o Dependabot atualiza).
+- **Semgrep com as regras `p/default`**: o registro de regras não abre no ambiente onde a casca foi preparada. Rodei as regras oficiais do repositório `semgrep-rules` (Java, TypeScript, Dockerfile, nginx, workflows, bash): nenhum achado de severidade ERROR; os avisos foram corrigidos ou justificados no código. O CI usa `p/default` e só bloqueia ERROR.
+- **`docker-compose.prod.yml` completo**: o banco, os scripts e o backup foram testados com esse arquivo; as imagens da API e do nginx não puderam ser construídas aqui (o build baixa dependências por uma rede bloqueada neste ambiente), então o nginx sem root foi testado com o mesmo arquivo de configuração e o build pronto do Angular.
 - **Proteção de branch** no GitHub (exigir CI verde antes de mesclar): não configurada.
-- **`HousekeepingJob`** (limpeza diária): sem teste automatizado.
 - **Frontend**: sem testes automatizados para as telas *esqueci/redefinir senha*, *confirmar e-mail* e *Segurança* (o fluxo foi exercitado manualmente no navegador).
-- **Carga/desempenho**, **teste de intrusão** e **revisão de segurança independente**: não realizados.
+- **Carga/desempenho** e **revisão de segurança independente**: não realizados. Um pentest foi feito em 2026-12-30 (`auditoria/pentest-generico.md`, fora do repositório); o achado alto (PT-A01) foi corrigido na fase 1 e tem teste.
 - **Rodar contra o SQL Server local do usuário** (`GENERICOPRIVILEGIADO`): não executado (exigiria credenciais); há passo a passo no `README.md`.
 - Imagens/dependências foram varridas **hoje**; novas CVEs surgirão — por isso o CI roda toda segunda-feira.
 
@@ -285,7 +289,7 @@ Resultado: **0 HIGH/CRITICAL** no JAR e em `npm audit` (inclusive dependências 
 ```bash
 cp .env.example .env            # troque DB_PASSWORD, APP_DB_PASSWORD, JWT_SECRET, MFA_ENCRYPTION_KEY
 docker compose up --build       # app :3000 · API :8080 · e-mails de teste :8025
-cd backend  && ./mvnw verify               # 67 testes + ArchUnit + JaCoCo >= 80% (exige Docker)
+cd backend  && ./mvnw verify               # 73 testes + ArchUnit + JaCoCo >= 80% (exige Docker)
 cd frontend && npx ng test --watch=false   # 28 testes
 ```
 Novo produto: `scripts/init-project.sh` (ou `.ps1`) renomeia pacote, artefato e nome do produto; depois preencha `CLAUDE.md` e `docs/product/PRD.md`, remova o módulo `nota/` e siga o `launch-checklist.md`.

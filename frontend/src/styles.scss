@@ -25,6 +25,22 @@ body {
   height: 100%;
 }
 
+// Fontes e icones vem do proprio site (pacotes @fontsource listados em angular.json -> styles): nenhuma
+// requisicao a Google Fonts (privacidade/LGPD e CSP sem dominios de terceiros).
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'liga';
+}
+
 // ---- Padroes globais reutilizados pelas telas ----
 .page-title {
   font: var(--mat-sys-headline-medium);

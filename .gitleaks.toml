@@ -1,0 +1,13 @@
+# Gitleaks (CI e pre-commit): procura segredos no historico do git.
+# Usa as regras padrao e so libera arquivos de EXEMPLO e de TESTE, que tem valores falsos de proposito.
+# Segredo de verdade nunca entra no repositorio: vai no .env (ignorado pelo git) ou no cofre do provedor.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Valores de exemplo e de teste (nao sao segredos reais)"
+paths = [
+  '''^\.env\.example$''',
+  '''^README\.md$''',
+  '''^backend/src/test/''',
+]

@@ -13,6 +13,20 @@ app:
     required: ${MAIL_REQUIRED:true}
     log-body: false
 
+# Actuator numa porta INTERNA (nao publique; o nginx so repassa /api/). Ali ficam health e as metricas do Prometheus.
+# Metricas uteis para alertas: http_server_requests (5xx), hikaricp_connections_pending (pool esgotado, pentest
+# PT-A01) e jvm_memory_used.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
 springdoc:
   swagger-ui:
     enabled: false

@@ -33,3 +33,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  # Imagens fixadas nos arquivos do docker compose (SQL Server, Mailpit).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

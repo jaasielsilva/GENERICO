@@ -3,7 +3,7 @@
 # Todas as portas publicadas ficam presas a 127.0.0.1 (so este computador acessa).
 services:
   db:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
@@ -19,7 +19,7 @@ services:
 
   # Aplica database/scripts (como administrador) e cria o usuario de runtime com permissoes minimas.
   db-scripts:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
     depends_on:
       db:
         condition: service_healthy
@@ -75,7 +75,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "127.0.0.1:3000:80"
+      - "127.0.0.1:3000:8080"
 
 volumes:
   dbdata:
