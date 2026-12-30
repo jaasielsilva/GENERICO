@@ -3,7 +3,7 @@ package com.example.app.security;
 import com.example.app.auth.session.SessaoRepository;
 import com.example.app.shared.ApiError;
 import com.example.app.shared.CorrelationIdFilter;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
