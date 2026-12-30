@@ -39,7 +39,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String header = request.getHeader(HttpHeaders.AUTHORIZATION);
             if (header != null && header.startsWith(PREFIX)) {
                 jwtService.parseAccess(header.substring(PREFIX.length()))
-                        .filter(p -> sessoes.estaAtiva(p.sessionId(), Instant.now()))
+                        .filter(p -> sessoes.estaAtiva(p.sessionId(), p.papel(), Instant.now()))
                         .ifPresent(principal -> {
                             var auth = new UsernamePasswordAuthenticationToken(principal, null,
                                     List.of(new SimpleGrantedAuthority("ROLE_" + principal.papel().name())));

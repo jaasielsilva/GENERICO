@@ -559,6 +559,44 @@ class AuthIntegrationTest extends IntegrationTestBase {
         assertThat(bloqueadas).isEqualTo(total - 5);
     }
 
+    /**
+     * Pentest PT-A01: uma rajada de requisicoes sem login (esqueci a senha, reenviar verificacao) nao pode esgotar o
+     * pool de conexoes. Antes, cada uma segurava uma conexao e pedia outra para o limite de tentativas: com o pool
+     * cheio, todas esperavam 30 s e a API inteira parava.
+     */
+    @Test
+    void rajadaDeRequisicoesSemLoginNaoEsgotaOPoolDeConexoes() throws Exception {
+        String email = registerAndVerify(email());
+        Tokens t = login(email, PASSWORD);
+        int total = 40;
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(20);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var futures = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+        for (int i = 0; i < total; i++) {
+            String path = i % 2 == 0 ? "/api/v1/auth/forgot-password" : "/api/v1/auth/resend-verification";
+            String alvo = "rajada-" + i + "@exemplo.com";
+            futures.add(pool.submit(() -> {
+                start.await();
+                return postJson(path, body("email", alvo)).andReturn().getResponse().getStatus();
+            }));
+        }
+        long inicio = System.nanoTime();
+        start.countDown();
+        // Enquanto a rajada roda, outro usuario continua sendo atendido.
+        me(t.access()).andExpect(status().isOk());
+        long outroUsuarioMs = (System.nanoTime() - inicio) / 1_000_000;
+        var statuses = new java.util.ArrayList<Integer>();
+        for (var f : futures) {
+            statuses.add(f.get(20, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        long totalMs = (System.nanoTime() - inicio) / 1_000_000;
+        pool.shutdown();
+
+        assertThat(statuses).allMatch(s -> s == 202 || s == 429);
+        assertThat(outroUsuarioMs).isLessThan(5_000);
+        assertThat(totalMs).isLessThan(15_000);
+    }
+
     @Test
     void configurarMfaExigeASenhaAtual() throws Exception {
         String email = registerAndVerify(email());
@@ -598,6 +636,25 @@ class AuthIntegrationTest extends IntegrationTestBase {
         Tokens t = login(email, PASSWORD);
         jdbc.update("UPDATE usuario SET ativo = 0 WHERE email = ?", email);
         me(t.access()).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminRebaixadoPerdeOAcessoDeAdminNaHora() throws Exception {
+        String email = registerAndVerify(email()); // quem cria a organizacao e ADMIN
+        Tokens t = login(email, PASSWORD);
+        mvc.perform(get("/api/v1/admin/auditoria").header("Authorization", "Bearer " + t.access()))
+                .andExpect(status().isOk());
+
+        jdbc.update("UPDATE usuario SET papel = 'USER' WHERE email = ?", email);
+        // O token antigo (papel ADMIN) deixa de valer; o renovado sai com o papel novo.
+        mvc.perform(get("/api/v1/admin/auditoria").header("Authorization", "Bearer " + t.access()))
+                .andExpect(status().isUnauthorized());
+        String novoAccess = com.jayway.jsonpath.JsonPath.read(
+                refresh(t.refresh()).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+                "$.accessToken");
+        mvc.perform(get("/api/v1/admin/auditoria").header("Authorization", "Bearer " + novoAccess))
+                .andExpect(status().isForbidden());
+        me(novoAccess).andExpect(status().isOk());
     }
 
     @Test

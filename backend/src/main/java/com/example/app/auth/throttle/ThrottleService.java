@@ -7,6 +7,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
@@ -19,6 +20,11 @@ import java.util.List;
  * Limite de tentativas com bloqueio temporario, guardado no banco (vale com varias instancias da API).
  * Cada operacao de escrita roda em transacao PROPRIA: o registro de uma falha nao e desfeito
  * quando a requisicao termina com erro (que e justamente o caso de uso).
+ *
+ * <p>Regra: chame as escritas FORA de transacao (o metodo de servico que usa o limite nao e {@code @Transactional};
+ * o trabalho de verdade vai num {@code TransactionTemplate} depois). Dentro de uma transacao, cada requisicao
+ * seguraria uma conexao e pediria outra: uma rajada de requisicoes enche o pool e trava a API inteira
+ * (pentest PT-A01). Por isso as escritas falham na hora se houver transacao aberta, e os testes pegam o erro.
  */
 @Service
 public class ThrottleService {
@@ -61,6 +67,7 @@ public class ThrottleService {
 
     /** Conta uma tentativa (normalmente uma falha) e bloqueia ao atingir o maximo na janela. */
     public void hit(String key, int max) {
+        requireNoTransaction();
         try {
             tx.executeWithoutResult(s -> doHit(key, max));
         } catch (DataIntegrityViolationException racedInsert) {
@@ -76,6 +83,7 @@ public class ThrottleService {
      * Permite exatamente {@code max} tentativas por janela; a seguinte e bloqueada.
      */
     public void acquire(String key, int max) {
+        requireNoTransaction();
         Instant blockedUntil;
         try {
             blockedUntil = tx.execute(s -> doAcquire(key, max));
@@ -89,6 +97,7 @@ public class ThrottleService {
 
     /** Devolve uma tentativa reservada por {@link #acquire} (ex.: login certo nao conta no limite por IP). */
     public void release(String key) {
+        requireNoTransaction();
         tx.executeWithoutResult(s -> repo.buscarParaAtualizar(key).ifPresent(LoginTentativa::decrementar));
     }
 
@@ -99,6 +108,7 @@ public class ThrottleService {
     }
 
     public void reset(String key) {
+        requireNoTransaction();
         tx.executeWithoutResult(s -> repo.apagarPorChave(key));
     }
 
@@ -112,6 +122,12 @@ public class ThrottleService {
 
     public int maxSensitivePerIp() {
         return cfg.maxSensitivePerIp();
+    }
+
+    private static void requireNoTransaction() {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("ThrottleService deve ser chamado fora de transacao (veja o javadoc da classe)");
+        }
     }
 
     /** Devolve o fim do bloqueio se a tentativa foi negada, ou null se foi aceita. */

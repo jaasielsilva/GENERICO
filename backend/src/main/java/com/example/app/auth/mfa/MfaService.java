@@ -11,7 +11,9 @@ import com.example.app.user.Usuario;
 import com.example.app.user.UsuarioRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -19,6 +21,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.OptionalLong;
 
+/**
+ * Configuracao e uso do segundo fator (TOTP + codigos de recuperacao).
+ *
+ * <p>setup/enable/disable NAO sao {@code @Transactional}: senha e codigo sao conferidos fora de transacao, a falha
+ * e contada e auditada fora dela (ThrottleService exige isso) e so a mudanca vai num {@link TransactionTemplate}.
+ */
 @Service
 public class MfaService {
 
@@ -34,10 +42,11 @@ public class MfaService {
     private final ThrottleService throttle;
     private final AccountMailer mailer;
     private final String issuer;
+    private final TransactionTemplate tx;
 
     public MfaService(UsuarioRepository usuarios, MfaRecoveryCodeRepository recoveryCodes, TotpService totp,
                       SecretCipher cipher, PasswordEncoder encoder, AuditService audit, ThrottleService throttle,
-                      AccountMailer mailer, AppProperties props) {
+                      AccountMailer mailer, AppProperties props, PlatformTransactionManager tm) {
         this.usuarios = usuarios;
         this.recoveryCodes = recoveryCodes;
         this.totp = totp;
@@ -47,6 +56,7 @@ public class MfaService {
         this.throttle = throttle;
         this.mailer = mailer;
         this.issuer = props.mfa().issuer();
+        this.tx = new TransactionTemplate(tm);
     }
 
     public record Setup(String secret, String otpauthUri) {
@@ -57,70 +67,93 @@ public class MfaService {
      * access token roubado) poderia ligar o MFA com o proprio celular e trancar o dono fora da conta.
      * O MFA so passa a valer depois de confirmar um codigo em enable().
      */
-    @Transactional
     public Setup setup(Long userId, String senha) {
         String key = ThrottleService.userKey("mfa", userId);
         throttle.assertNotBlocked(key);
-        Usuario u = load(userId);
-        if (u.isMfaAtivo()) {
+        Usuario lido = load(userId);
+        if (lido.isMfaAtivo()) {
             throw BusinessException.conflict("O MFA ja esta ativo. Desative-o antes de configurar de novo.");
         }
-        if (senha == null || !encoder.matches(senha, u.getSenhaHash())) {
+        if (senha == null || !encoder.matches(senha, lido.getSenhaHash())) {
             throttle.hit(key, throttle.maxLoginPerEmail());
-            audit.falha(TipoEvento.MFA_FALHA, u.getId(), u.getTenantId(), null, "senha errada ao configurar o MFA");
+            audit.falha(TipoEvento.MFA_FALHA, lido.getId(), lido.getTenantId(), null, "senha errada ao configurar o MFA");
             // 400 (e nao 401): 401 faria o frontend achar que a sessao expirou.
             throw BusinessException.badRequest("Senha incorreta");
         }
         byte[] secret = totp.newSecret();
-        u.iniciarConfiguracaoMfa(cipher.encrypt(secret));
-        return new Setup(totp.base32(secret), totp.otpauthUri(issuer, u.getEmail(), secret));
+        return tx.execute(s -> {
+            Usuario u = load(userId);
+            if (u.isMfaAtivo()) {
+                throw BusinessException.conflict("O MFA ja esta ativo. Desative-o antes de configurar de novo.");
+            }
+            u.iniciarConfiguracaoMfa(cipher.encrypt(secret));
+            return new Setup(totp.base32(secret), totp.otpauthUri(issuer, u.getEmail(), secret));
+        });
     }
 
     /** Confirma o primeiro codigo, ativa o MFA e devolve os codigos de recuperacao (mostrados uma unica vez). */
-    @Transactional
     public List<String> enable(Long userId, String code) {
         String key = ThrottleService.userKey("mfa", userId);
         throttle.assertNotBlocked(key);
-        Usuario u = load(userId);
-        if (u.isMfaAtivo() || u.getMfaSegredo() == null) {
+        Usuario lido = load(userId);
+        if (lido.isMfaAtivo() || lido.getMfaSegredo() == null) {
             throw BusinessException.conflict("Inicie a configuracao do MFA primeiro.");
         }
-        OptionalLong step = totp.verify(cipher.decrypt(u.getMfaSegredo()), code, null, Instant.now());
+        String segredo = lido.getMfaSegredo();
+        OptionalLong step = totp.verify(cipher.decrypt(segredo), code, null, Instant.now());
         if (step.isEmpty()) {
             throttle.hit(key, throttle.maxLoginPerEmail());
-            audit.falha(TipoEvento.MFA_FALHA, u.getId(), u.getTenantId(), null, "confirmacao do MFA");
+            audit.falha(TipoEvento.MFA_FALHA, lido.getId(), lido.getTenantId(), null, "confirmacao do MFA");
             throw BusinessException.badRequest("Codigo invalido");
         }
-        u.ativarMfa(step.getAsLong());
-        List<String> codes = generateRecoveryCodes(u.getId());
-        audit.sucesso(TipoEvento.MFA_HABILITADO, u.getId(), u.getTenantId(), null);
-        mailer.sendSecurityNotice(u.getEmail(), "A verificacao em duas etapas (MFA) da sua conta foi ativada.");
-        return codes;
+        return tx.execute(s -> {
+            Usuario u = load(userId);
+            // O segredo conferido tem que ser o mesmo que esta no banco agora (outro setup pode ter trocado).
+            if (u.isMfaAtivo() || !segredo.equals(u.getMfaSegredo())) {
+                throw BusinessException.conflict("Inicie a configuracao do MFA primeiro.");
+            }
+            u.ativarMfa(step.getAsLong());
+            List<String> codes = generateRecoveryCodes(u.getId());
+            audit.sucesso(TipoEvento.MFA_HABILITADO, u.getId(), u.getTenantId(), null);
+            mailer.sendSecurityNotice(u.getEmail(), "A verificacao em duas etapas (MFA) da sua conta foi ativada.");
+            return codes;
+        });
     }
 
     /** Exige senha E um codigo valido (TOTP ou de recuperacao) para desativar. */
-    @Transactional
     public void disable(Long userId, String senha, String code) {
         String key = ThrottleService.userKey("mfa", userId);
         throttle.assertNotBlocked(key);
-        Usuario u = load(userId);
-        if (!u.isMfaAtivo()) {
+        Usuario lido = load(userId);
+        if (!lido.isMfaAtivo()) {
             throw BusinessException.conflict("O MFA nao esta ativo.");
         }
-        CodeResult result = encoder.matches(senha, u.getSenhaHash()) ? verifyCode(u, code) : CodeResult.INVALID;
-        if (result == CodeResult.RECOVERY) {
-            audit.sucesso(TipoEvento.MFA_CODIGO_RECUPERACAO_USADO, u.getId(), u.getTenantId(), null);
-        }
+        boolean senhaOk = senha != null && encoder.matches(senha, lido.getSenhaHash()); // BCrypt fora da transacao
+        // Conferir o codigo grava (passo do TOTP usado, codigo de recuperacao consumido): transacao curta.
+        CodeResult result = !senhaOk ? CodeResult.INVALID : tx.execute(s -> {
+            Usuario u = load(userId);
+            if (!u.isMfaAtivo()) {
+                throw BusinessException.conflict("O MFA nao esta ativo.");
+            }
+            CodeResult r = verifyCode(u, code);
+            if (r == CodeResult.INVALID) {
+                return r;
+            }
+            if (r == CodeResult.RECOVERY) {
+                audit.sucesso(TipoEvento.MFA_CODIGO_RECUPERACAO_USADO, u.getId(), u.getTenantId(), null);
+            }
+            u.desativarMfa();
+            recoveryCodes.apagarDoUsuario(u.getId());
+            audit.sucesso(TipoEvento.MFA_DESABILITADO, u.getId(), u.getTenantId(), null);
+            mailer.sendSecurityNotice(u.getEmail(), "A verificacao em duas etapas (MFA) da sua conta foi desativada.");
+            return r;
+        });
         if (result == CodeResult.INVALID) {
             throttle.hit(key, throttle.maxLoginPerEmail());
-            audit.falha(TipoEvento.MFA_FALHA, u.getId(), u.getTenantId(), null, "tentativa de desativar o MFA");
+            audit.falha(TipoEvento.MFA_FALHA, lido.getId(), lido.getTenantId(), null, "tentativa de desativar o MFA");
             // 400 (e nao 401): 401 faria o frontend achar que a sessao expirou e desconectar o usuario.
             throw BusinessException.badRequest("Senha ou codigo invalido");
         }
-        u.desativarMfa();
-        recoveryCodes.apagarDoUsuario(u.getId());
-        audit.sucesso(TipoEvento.MFA_DESABILITADO, u.getId(), u.getTenantId(), null);
-        mailer.sendSecurityNotice(u.getEmail(), "A verificacao em duas etapas (MFA) da sua conta foi desativada.");
     }
 
     /** Resultado da conferencia de um codigo do segundo fator. */
