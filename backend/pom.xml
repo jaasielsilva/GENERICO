@@ -23,6 +23,7 @@
         <jjwt.version>0.13.0</jjwt.version>
         <springdoc.version>3.3.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
+        <shedlock.version>7.13.0</shedlock.version>
         <jacoco.version>0.8.16</jacoco.version>
         <!-- Cobertura minima de linhas (JaCoCo). Suba aos poucos; nunca abaixe para fazer o build passar. -->
         <jacoco.minimo>0.80</jacoco.minimo>
@@ -56,6 +57,18 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
+        <!-- Trava de tarefas agendadas no banco: com varias instancias, so uma roda cada tarefa. -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>${shedlock.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>${shedlock.version}</version>
         </dependency>
 
         <dependency>

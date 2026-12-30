@@ -26,17 +26,23 @@ O schema é definido por scripts em `scripts/`. Não usamos Flyway nem Liquibase
 | `009_tenant_isolation_hardening.sql` | Provisiona IDs de tenants e separa os usuarios legados do tenant padrao |
 | `010_sessao_limite_absoluto.sql` | Tempo de vida máximo da sessão (`expira_absoluto_em`) |
 | `011_nota_versao.sql` | **Exemplo** de lock otimista (`versao` + `@Version`) |
+| `012_indices_limpeza_e_shedlock.sql` | Índices de expiração (limpeza diária) e tabela `shedlock` (uma instância por tarefa agendada) |
 
 ## Controle de aplicação
 A numeração sozinha não evita reaplicação nem divergência. Por isso existe `dbo.schema_version`, com nome, checksum SHA-256 e data de cada script aplicado. O `apply.sh`:
 - ignora script já aplicado com o mesmo checksum;
 - **falha** se um script aplicado foi alterado (checksum diferente);
-- aplica scripts novos com `-b` (para no primeiro erro) e só registra depois do sucesso.
+- aplica cada script novo numa **transação**, junto com o registro em `schema_version`: ou entra inteiro, ou nada (um erro no meio não deixa o banco meio migrado). Script que não pode rodar em transação (ex.: `ALTER DATABASE`) leva a linha `-- sem-transacao` no cabeçalho;
+- só confia em certificado autoassinado com `DB_TRUST_SERVER_CERT=true` (o compose local liga; em produção fica `false` e o SQL Server precisa de certificado válido);
+- passa as senhas por variável de ambiente (`SQLCMDPASSWORD` e as variáveis do `grants.sql`), nunca pela linha de comando.
 
 Para descobrir divergência entre ambientes, compare a tabela:
 ```sql
 SELECT script, checksum, aplicado_em FROM dbo.schema_version ORDER BY script;
 ```
+
+## Retenção da auditoria (LGPD)
+A aplicação não pode apagar nem alterar `evento_auditoria` (de propósito). A retenção é uma tarefa do DBA, com o usuário de migração, por exemplo um job mensal que anonimiza `email_informado` e `ip` de eventos com mais de N meses e apaga os muito antigos. Defina N por produto (base legal e obrigação de guarda) e registre no `docs/ESTADO-ATUAL.md`.
 
 ## Usuário de runtime (menor privilégio)
 A aplicação **não** usa o `sa`. Depois dos scripts, o `apply.sh` executa `post/grants.sql`, que cria/atualiza o usuário indicado em `APP_DB_USER`/`APP_DB_PASSWORD` com:
@@ -45,6 +51,8 @@ A aplicação **não** usa o `sa`. Depois dos scripts, o `apply.sh` executa `pos
 - `DENY UPDATE/DELETE` em `evento_auditoria` (a aplicação só acrescenta eventos, não reescreve o histórico).
 
 A senha (`APP_DB_PASSWORD`) precisa ter 12+ caracteres entre letras, números e `@#%^*_+=.!-` e atender à política do SQL Server (3 de 4 classes). O `apply.sh` valida e explica o erro.
+
+Os testes de integração reproduzem isso: o `sa` aplica os scripts e o `grants.sql`, e a aplicação conecta como `app_runtime` (`DatabasePermissionsIntegrationTest` confere que ele não tem DDL nem altera a auditoria). Uma permissão esquecida no `grants.sql` quebra o teste, não a produção.
 
 > Importante: o DBA/usuário com direito de DDL (o que roda o `apply.sh`) é **outro** usuário e não deve ser o que a aplicação usa.
 > Um administrador do banco ainda pode alterar a auditoria; imutabilidade real exige controles de infraestrutura (veja `docs/ESTADO-ATUAL.md`).

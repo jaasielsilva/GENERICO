@@ -31,6 +31,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       APP_DB_USER: ${APP_DB_USER:-app_runtime}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?defina APP_DB_PASSWORD no .env}
+      # So o SQL Server local usa certificado autoassinado. Em producao: false, com certificado valido.
+      DB_TRUST_SERVER_CERT: ${DB_TRUST_SERVER_CERT:-true}
     volumes:
       - ./database:/database:ro
 
