@@ -8,9 +8,9 @@ Estado completo da aplicação: `docs/ESTADO-ATUAL.md`.
 - **O que é / para quem:** _(1-2 frases; detalhes em `docs/product/PRD.md`)_
 
 ## Stack
-- Backend: Java 21 · Spring Boot 3.5 · Maven · SQL Server · Spring Data JPA/Hibernate · Spring Security + JWT
+- Backend: Java 21 · Spring Boot 4.2 (Spring 7, Security 7, Hibernate 7, Jackson 3) · Maven · SQL Server · Spring Data JPA/Hibernate · Spring Security + JWT
 - Frontend: Angular 22 (standalone, signals, TS estrito) · Angular Material 3 · Vitest
-- Infra: Docker Compose · nginx · GitHub Actions · Trivy
+- Infra: Docker Compose · nginx · GitHub Actions · Trivy 0.77
 
 ## Estrutura
 ```
@@ -60,6 +60,8 @@ cd frontend && npx ng test --watch=false && npx ng build
 - Docker 29+: o Testcontainers precisa de `docker.api.version` (já fixado no `pom.xml`).
 - Git Bash no Windows converte caminhos `/...` em argumentos: use `MSYS_NO_PATHCONV=1` ao chamar `docker run`/`docker exec` com caminhos Linux.
 - Dependências: após upgrade do Spring Boot, rode a varredura Trivy no JAR (`docs/ESTADO-ATUAL.md` §Vulnerabilidades) e revise `.trivyignore.yaml`.
+- Jackson 3: use `tools.jackson.databind.*` (o `com.fasterxml.jackson.databind` é da linha 2). As anotações (`com.fasterxml.jackson.annotation`) continuam iguais.
+- Frontend: use o npm 11 do `packageManager` (`npx npm@11.13.0 ...`) para mexer no `package-lock.json`.
 
 ## Convenções
 - Código e pacotes em inglês; tabelas/colunas e mensagens de erro ao usuário em português (padrão já usado).
