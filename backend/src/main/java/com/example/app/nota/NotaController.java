@@ -1,85 +1,64 @@
 package com.example.app.nota;
 
 import com.example.app.security.AuthPrincipal;
-import com.example.app.shared.BusinessException;
-import com.example.app.user.Papel;
+import com.example.app.shared.PageResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.Instant;
-import java.util.List;
-
 /**
- * MODULO DE EXEMPLO. Repare que nenhum metodo menciona tenant: o isolamento e automatico (@TenantId na entidade).
- * Buscar o id de uma nota de OUTRO tenant resulta em 404, exatamente como se ela nao existisse.
+ * MODULO DE EXEMPLO (apague no produto real). Padrao de controller: so recebe, valida a entrada (DTO record com
+ * Bean Validation), chama o service e responde. Sem repositorio, sem @Transactional, sem regra de negocio aqui.
  */
 @RestController
 @RequestMapping("/api/v1/notas")
+@PreAuthorize("isAuthenticated()")
 public class NotaController {
 
     public record NotaRequest(@NotBlank @Size(max = 200) String titulo) {
     }
 
-    public record NotaResponse(Long id, String titulo, Long criadoPor, Instant criadoEm) {
-        static NotaResponse of(Nota n) {
-            return new NotaResponse(n.getId(), n.getTitulo(), n.getCriadoPor(), n.getCriadoEm());
-        }
-    }
+    private final NotaService service;
 
-    private final NotaRepository notas;
-
-    public NotaController(NotaRepository notas) {
-        this.notas = notas;
+    public NotaController(NotaService service) {
+        this.service = service;
     }
 
     @GetMapping
-    @Transactional(readOnly = true)
-    public List<NotaResponse> listar(@AuthenticationPrincipal AuthPrincipal user) {
-        List<Nota> visiveis = user.papel() == Papel.ADMIN
-                ? notas.findAllByOrderByCriadoEmDescIdDesc()
-                : notas.findAllByCriadoPorOrderByCriadoEmDescIdDesc(user.userId());
-        return visiveis.stream().map(NotaResponse::of).toList();
+    public PageResponse<NotaResponse> listar(@AuthenticationPrincipal AuthPrincipal user,
+                                             @RequestParam(defaultValue = "0") int pagina,
+                                             @RequestParam(defaultValue = "" + PageResponse.DEFAULT_SIZE) int tamanho) {
+        return service.listar(user, PageResponse.pageable(pagina, tamanho,
+                Sort.by(Sort.Direction.DESC, "criadoEm", "id")));
     }
 
     @GetMapping("/{id}")
-    @Transactional(readOnly = true)
     public NotaResponse buscar(@PathVariable Long id, @AuthenticationPrincipal AuthPrincipal user) {
-        Nota nota = notas.findById(id).orElseThrow(() -> BusinessException.notFound("Nota nao encontrada"));
-        exigirPropriedadeOuAdmin(nota, user);
-        return NotaResponse.of(nota);
+        return service.buscar(id, user);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
     public NotaResponse criar(@AuthenticationPrincipal AuthPrincipal user, @Valid @RequestBody NotaRequest request) {
-        return NotaResponse.of(notas.save(new Nota(request.titulo().trim(), user.userId())));
+        return service.criar(request.titulo(), user);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Transactional
     public void apagar(@PathVariable Long id, @AuthenticationPrincipal AuthPrincipal user) {
-        Nota nota = notas.findById(id).orElseThrow(() -> BusinessException.notFound("Nota nao encontrada"));
-        exigirPropriedadeOuAdmin(nota, user);
-        notas.delete(nota);
-    }
-
-    private static void exigirPropriedadeOuAdmin(Nota nota, AuthPrincipal user) {
-        if (!nota.getCriadoPor().equals(user.userId()) && user.papel() != Papel.ADMIN) {
-            throw BusinessException.forbidden("Voce nao pode acessar esta nota");
-        }
+        service.apagar(id, user);
     }
 }

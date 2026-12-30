@@ -28,10 +28,18 @@ describe('authInterceptor', () => {
   /** Faz login "de verdade" pelo AuthService (a sessao fica em memoria). */
   function loginAs(token: string) {
     auth.login({ email: 'a@b.com', senha: 'x' }).subscribe();
-    http.expectOne('/api/v1/auth/login').flush({ accessToken: token, tokenType: 'Bearer', expiresInSeconds: 60 });
     http
-      .expectOne('/api/v1/auth/me')
-      .flush({ id: 1, nome: 'M', email: 'a@b.com', papel: 'USER', tenantId: 1, emailVerificado: true, mfaAtivo: false });
+      .expectOne('/api/v1/auth/login')
+      .flush({ accessToken: token, tokenType: 'Bearer', expiresInSeconds: 60 });
+    http.expectOne('/api/v1/auth/me').flush({
+      id: 1,
+      nome: 'M',
+      email: 'a@b.com',
+      papel: 'USER',
+      tenantId: 1,
+      emailVerificado: true,
+      mfaAtivo: false,
+    });
   }
 
   it('anexa Bearer e X-Requested-With nas chamadas a API', () => {
@@ -58,7 +66,9 @@ describe('authInterceptor', () => {
     client.get('/api/v1/algo').subscribe((b) => (body = b));
 
     http.expectOne('/api/v1/algo').flush({}, { status: 401, statusText: 'Unauthorized' });
-    http.expectOne('/api/v1/auth/refresh').flush({ accessToken: 'novo', tokenType: 'Bearer', expiresInSeconds: 60 });
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ accessToken: 'novo', tokenType: 'Bearer', expiresInSeconds: 60 });
     const retried = http.expectOne('/api/v1/algo');
     expect(retried.request.headers.get('Authorization')).toBe('Bearer novo');
     retried.flush({ ok: true });
@@ -74,7 +84,9 @@ describe('authInterceptor', () => {
 
     http.expectOne('/api/v1/a').flush({}, { status: 401, statusText: 'Unauthorized' });
     http.expectOne('/api/v1/b').flush({}, { status: 401, statusText: 'Unauthorized' });
-    http.expectOne('/api/v1/auth/refresh').flush({ accessToken: 'novo', tokenType: 'Bearer', expiresInSeconds: 60 });
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ accessToken: 'novo', tokenType: 'Bearer', expiresInSeconds: 60 });
 
     http.expectOne('/api/v1/a').flush({});
     http.expectOne('/api/v1/b').flush({});

@@ -31,8 +31,16 @@ jobs:
           java-version: "21"
           cache: maven
       # O runner do GitHub tem Docker: os testes de integracao (Testcontainers + SQL Server) rodam de verdade.
+      # verify = enforcer + testes (unitarios, integracao em SQL Server real, ArchUnit) + cobertura minima (JaCoCo).
       - name: Build e testes
-        run: mvn -B verify
+        run: ./mvnw -B verify
+      - name: Relatorio de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco
+          path: backend/target/site/jacoco
+          if-no-files-found: ignore
       # Varre o JAR final (todas as bibliotecas, inclusive as transitivas gerenciadas pelo Spring Boot).
       # O pom.xml sozinho nao basta: as versoes vem do BOM do Boot.
       - name: Preparar JAR para varredura
@@ -62,6 +70,10 @@ jobs:
       - run: npm ci
       - name: Vulnerabilidades em dependencias de producao
         run: npm audit --omit=dev --audit-level=high
+      - name: Lint (ESLint) e formatacao (Prettier)
+        run: |
+          npx ng lint
+          npm run format:check
       - name: Testes
         run: npx ng test --watch=false
       - name: Build de producao

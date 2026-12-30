@@ -1,12 +1,11 @@
 package com.example.app.nota;
 
 import com.example.app.tenant.TenantScopedRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
-import java.util.List;
-
+/** Repare: nenhum metodo menciona tenant. O filtro e automatico (TenantScopedEntity + @TenantId). */
 public interface NotaRepository extends TenantScopedRepository<Nota> {
 
-    List<Nota> findAllByOrderByCriadoEmDescIdDesc();
-
-    List<Nota> findAllByCriadoPorOrderByCriadoEmDescIdDesc(Long criadoPor);
+    Page<Nota> findAllByCriadoPor(Long criadoPor, Pageable pageable);
 }

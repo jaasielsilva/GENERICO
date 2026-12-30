@@ -49,8 +49,15 @@ describe('Register', () => {
     el.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
 
     const req = http.expectOne('/api/v1/auth/register');
-    expect(req.request.body).toEqual({ nome: 'Maria', organizacao: 'Org Maria', email: 'm@x.com', senha: 'senha-forte-123' });
-    req.flush({ message: 'Se o cadastro puder ser concluido, enviaremos instrucoes para o e-mail informado.' });
+    expect(req.request.body).toEqual({
+      nome: 'Maria',
+      organizacao: 'Org Maria',
+      email: 'm@x.com',
+      senha: 'senha-forte-123',
+    });
+    req.flush({
+      message: 'Se o cadastro puder ser concluido, enviaremos instrucoes para o e-mail informado.',
+    });
     await fixture.whenStable();
 
     expect(el.textContent).toContain('Se o cadastro puder ser concluido');

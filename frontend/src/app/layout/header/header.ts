@@ -11,7 +11,14 @@ import { ThemeService } from '../../core/theme/theme.service';
 
 @Component({
   selector: 'app-header',
-  imports: [MatToolbarModule, MatButtonModule, MatIconModule, MatMenuModule, MatDividerModule, MatTooltipModule],
+  imports: [
+    MatToolbarModule,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatDividerModule,
+    MatTooltipModule,
+  ],
   templateUrl: './header.html',
   styleUrl: './header.scss',
 })

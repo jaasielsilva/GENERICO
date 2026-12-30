@@ -4,7 +4,8 @@
       <div class="auth-field">
         <label class="auth-label" for="email">E-mail</label>
         <input
-          class="auth-input" required
+          class="auth-input"
+          required
           id="email"
           type="email"
           formControlName="email"
@@ -18,7 +19,8 @@
         <label class="auth-label" for="senha">Senha</label>
         <div class="auth-input-wrap">
           <input
-            class="auth-input" required
+            class="auth-input"
+            required
             id="senha"
             [type]="hidePassword() ? 'password' : 'text'"
             formControlName="senha"
@@ -40,7 +42,9 @@
         <p class="form-error" role="alert">
           {{ message }}
           @if (needsVerification()) {
-            <button mat-button type="button" (click)="resendVerification()">Reenviar e-mail de confirmação</button>
+            <button mat-button type="button" (click)="resendVerification()">
+              Reenviar e-mail de confirmação
+            </button>
           }
         </p>
       }
@@ -71,7 +75,8 @@
       <div class="auth-field">
         <label class="auth-label" for="codigo">Código</label>
         <input
-          class="auth-input" required
+          class="auth-input"
+          required
           id="codigo"
           formControlName="codigo"
           autocomplete="one-time-code"

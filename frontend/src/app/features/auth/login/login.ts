@@ -113,6 +113,8 @@ export class Login implements OnInit {
   /** Aceita so caminhos internos, evitando open redirect via ?returnUrl=https://site-malicioso. */
   private safeReturnUrl(): string {
     const url = this.route.snapshot.queryParamMap.get('returnUrl');
-    return url && url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/login') ? url : '/';
+    return url && url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/login')
+      ? url
+      : '/';
   }
 }

@@ -9,7 +9,7 @@
 ## Contexto
 
 O `SessionService` aceita um refresh token já marcado como `usado` dentro de uma janela configurável
-(`app.refresh.reuse-grace-seconds`, default 10 s). O objetivo é tolerar duas abas do mesmo navegador
+(`app.refresh.reuse-grace-seconds`, default 5 s). O objetivo é tolerar duas abas do mesmo navegador
 tentando renovar o token ao mesmo tempo com o mesmo cookie — situação legítima e comum.
 
 O mecanismo anti-replay completo funciona assim:

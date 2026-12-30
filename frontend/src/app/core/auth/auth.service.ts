@@ -1,7 +1,17 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, finalize, firstValueFrom, map, of, shareReplay, switchMap, tap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  finalize,
+  firstValueFrom,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { APP_CONFIG } from '../config/app-config';
 import { LoginRequest, LoginResponse, LoginResult, MfaSetup, Message, User } from './auth.models';
 
@@ -48,11 +58,15 @@ export class AuthService {
   }
 
   login(credentials: LoginRequest): Observable<LoginResult> {
-    return this.http.post<LoginResponse>(`${BASE}/auth/login`, credentials).pipe(switchMap((res) => this.afterLogin(res)));
+    return this.http
+      .post<LoginResponse>(`${BASE}/auth/login`, credentials)
+      .pipe(switchMap((res) => this.afterLogin(res)));
   }
 
   verifyMfa(mfaToken: string, codigo: string): Observable<LoginResult> {
-    return this.http.post<LoginResponse>(`${BASE}/auth/mfa/verify`, { mfaToken, codigo }).pipe(switchMap((res) => this.afterLogin(res)));
+    return this.http
+      .post<LoginResponse>(`${BASE}/auth/mfa/verify`, { mfaToken, codigo })
+      .pipe(switchMap((res) => this.afterLogin(res)));
   }
 
   /** Renova o access token. Chamadas simultaneas compartilham UMA requisicao (o refresh token e de uso unico). */
@@ -78,7 +92,10 @@ export class AuthService {
 
   /** Encerra a sessao no servidor (revoga na hora) e limpa o estado local. */
   logout(): void {
-    this.http.post(`${BASE}/auth/logout`, {}).pipe(catchError(() => of(null))).subscribe();
+    this.http
+      .post(`${BASE}/auth/logout`, {})
+      .pipe(catchError(() => of(null)))
+      .subscribe();
     this.clearLocal();
   }
 
@@ -95,7 +112,12 @@ export class AuthService {
 
   // ---------- fluxos de conta (publicos) ----------
 
-  register(body: { nome: string; organizacao: string; email: string; senha: string }): Observable<Message> {
+  register(body: {
+    nome: string;
+    organizacao: string;
+    email: string;
+    senha: string;
+  }): Observable<Message> {
     return this.http.post<Message>(`${BASE}/auth/register`, body);
   }
 
@@ -134,15 +156,15 @@ export class AuthService {
   }
 
   mfaEnable(codigo: string): Observable<string[]> {
-    return this.http.post<{ codigos: string[] }>(`${BASE}/auth/mfa/enable`, { codigo }).pipe(
-      switchMap((r) => this.loadUser().pipe(map(() => r.codigos))),
-    );
+    return this.http
+      .post<{ codigos: string[] }>(`${BASE}/auth/mfa/enable`, { codigo })
+      .pipe(switchMap((r) => this.loadUser().pipe(map(() => r.codigos))));
   }
 
   mfaDisable(senha: string, codigo: string): Observable<Message> {
-    return this.http.post<Message>(`${BASE}/auth/mfa/disable`, { senha, codigo }).pipe(
-      switchMap((r) => this.loadUser().pipe(map(() => r))),
-    );
+    return this.http
+      .post<Message>(`${BASE}/auth/mfa/disable`, { senha, codigo })
+      .pipe(switchMap((r) => this.loadUser().pipe(map(() => r))));
   }
 
   private afterLogin(res: LoginResponse): Observable<LoginResult> {

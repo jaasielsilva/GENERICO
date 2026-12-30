@@ -12,13 +12,7 @@ import { tokenFromUrl } from '../../../shared/url-token';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [
-    ReactiveFormsModule,
-    RouterLink,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    AuthPage,
-  ],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatProgressSpinnerModule, AuthPage],
   templateUrl: './reset-password.html',
 })
 export class ResetPassword {
@@ -28,8 +22,10 @@ export class ResetPassword {
   private readonly route = inject(ActivatedRoute);
 
   /** Formato antigo: ?token= na URL (withComponentInputBinding). O novo vem no fragmento (#token=). */
-  readonly queryToken = input<string>(undefined, { alias: 'token' });
-  protected readonly token = computed(() => tokenFromUrl(this.route.snapshot.fragment, this.queryToken()));
+  readonly token = input<string>();
+  protected readonly resolvedToken = computed(() =>
+    tokenFromUrl(this.route.snapshot.fragment, this.token()),
+  );
 
   protected readonly passwordMin = PASSWORD_MIN;
   protected readonly loading = signal(false);
@@ -38,14 +34,21 @@ export class ResetPassword {
 
   protected readonly form = this.fb.nonNullable.group(
     {
-      novaSenha: ['', [Validators.required, Validators.minLength(PASSWORD_MIN), Validators.maxLength(PASSWORD_MAX)]],
+      novaSenha: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(PASSWORD_MIN),
+          Validators.maxLength(PASSWORD_MAX),
+        ],
+      ],
       confirmar: ['', [Validators.required]],
     },
     { validators: passwordsMatch('novaSenha') },
   );
 
   protected submit(): void {
-    const token = this.token();
+    const token = this.resolvedToken();
     if (!token || this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
       return;

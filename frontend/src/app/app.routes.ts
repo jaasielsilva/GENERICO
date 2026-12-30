@@ -19,17 +19,20 @@ export const routes: Routes = [
   {
     path: 'esqueci-senha',
     title: 'Esqueci minha senha',
-    loadComponent: () => import('./features/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
+    loadComponent: () =>
+      import('./features/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
   },
   {
     path: 'redefinir-senha',
     title: 'Redefinir senha',
-    loadComponent: () => import('./features/auth/reset-password/reset-password').then((m) => m.ResetPassword),
+    loadComponent: () =>
+      import('./features/auth/reset-password/reset-password').then((m) => m.ResetPassword),
   },
   {
     path: 'verificar-email',
     title: 'Confirmar e-mail',
-    loadComponent: () => import('./features/auth/verify-email/verify-email').then((m) => m.VerifyEmail),
+    loadComponent: () =>
+      import('./features/auth/verify-email/verify-email').then((m) => m.VerifyEmail),
   },
 
   // ---- Area logada: layout com cabecalho, menu lateral e rodape. Novas telas entram como children. ----

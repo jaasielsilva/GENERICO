@@ -7,7 +7,7 @@ O schema é definido por scripts em `scripts/`. Não usamos Flyway nem Liquibase
 - Um script = uma mudança coerente. **Sem `GO`** e **sem blocos `BEGIN...END`** (o teste de integração aplica os scripts via JDBC, que separa por `;`). Cabeçalho com descrição e `-- Rollback:`.
 - **Nunca edite um script já aplicado em qualquer ambiente compartilhado.** Corrija com um script novo.
 - Datas em UTC (`DATETIME2(3)`, `SYSUTCDATETIME()`). Defina PK, FK, unicidade e índices junto da tabela.
-- Tabela de negócio: `tenant_id BIGINT NOT NULL` + FK para `tenant` + índice com `tenant_id` na frente (veja `008_create_nota.sql`).
+- Tabela de negócio: `tenant_id BIGINT NOT NULL` + FK para `tenant` + índice com `tenant_id` na frente (veja `008_create_nota.sql`). Se a linha pode ser editada, inclua `versao BIGINT NOT NULL DEFAULT 0` e `@Version` na entidade (veja `011_nota_versao.sql`).
 - Scripts destrutivos (`DROP`, `DELETE`, `TRUNCATE`) só com revisão explícita e backup.
 - Não guarde senha, client secret ou token em coluna sem proteção (hash para tokens/senhas; criptografia para segredos recuperáveis).
 
@@ -24,6 +24,8 @@ O schema é definido por scripts em `scripts/`. Não usamos Flyway nem Liquibase
 | `007_create_auditoria.sql` | Trilha de auditoria (somente INSERT pela aplicação) |
 | `008_create_nota.sql` | **Exemplo** de tabela com tenant (apague no produto real) |
 | `009_tenant_isolation_hardening.sql` | Provisiona IDs de tenants e separa os usuarios legados do tenant padrao |
+| `010_sessao_limite_absoluto.sql` | Tempo de vida máximo da sessão (`expira_absoluto_em`) |
+| `011_nota_versao.sql` | **Exemplo** de lock otimista (`versao` + `@Version`) |
 
 ## Controle de aplicação
 A numeração sozinha não evita reaplicação nem divergência. Por isso existe `dbo.schema_version`, com nome, checksum SHA-256 e data de cada script aplicado. O `apply.sh`:

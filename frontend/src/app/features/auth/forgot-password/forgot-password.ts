@@ -9,13 +9,7 @@ import { AuthPage } from '../../../shared/auth-page/auth-page';
 
 @Component({
   selector: 'app-forgot-password',
-  imports: [
-    ReactiveFormsModule,
-    RouterLink,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    AuthPage,
-  ],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatProgressSpinnerModule, AuthPage],
   templateUrl: './forgot-password.html',
 })
 export class ForgotPassword {

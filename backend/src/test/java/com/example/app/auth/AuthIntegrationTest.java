@@ -498,7 +498,8 @@ class AuthIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/notas").header("Authorization", "Bearer " + tb.access()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.itens.length()").value(0))
+                .andExpect(jsonPath("$.total").value(0));
 
         // A nota continua intacta e visivel para o dono.
         mvc.perform(get("/api/v1/notas/" + notaId).header("Authorization", "Bearer " + a.access()))
