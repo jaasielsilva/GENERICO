@@ -36,7 +36,7 @@ cd frontend && npx ng lint && npm run format:check && npx ng test --watch=false 
 ## Regras do projeto
 1. **Não use Flyway/Liquibase.** O schema muda por script SQL novo em `database/scripts/`, revisado em PR.
 2. **Nunca edite um script já publicado.** `apply.sh` detecta mudança de checksum e falha. Crie o próximo número.
-3. Scripts sem `GO` e sem blocos `BEGIN...END` (o teste de integração os aplica via JDBC), com `-- Rollback:` no cabeçalho. Datas em UTC (`DATETIME2` + `SYSUTCDATETIME()`). Os testes aplicam automaticamente todos os `NNN_*.sql`.
+3. Scripts sem `GO` e sem blocos `BEGIN...END` (o teste de integração os aplica via JDBC), com `-- Rollback:` no cabeçalho. O `apply.sh` roda cada script numa transação (use `-- sem-transacao` só quando o SQL Server não permitir). Num mesmo script, não use uma coluna logo depois de criá-la (o lote é compilado inteiro antes). Datas em UTC (`DATETIME2` + `SYSUTCDATETIME()`). Os testes aplicam automaticamente todos os `NNN_*.sql`.
 4. Hibernate roda com `ddl-auto=validate`: entidade e script precisam bater (o teste de integração valida isso).
 5. Entidades JPA **nunca** saem pela API; use DTOs (`record`). Controller só recebe/responde; regra fica no Service; `@Transactional` no Service.
 6. Autorização no servidor (`SecurityConfig` + `@PreAuthorize`). Nunca confie em papel/ID/tenant vindo do cliente: a identidade vem de `@AuthenticationPrincipal AuthPrincipal`.
@@ -61,6 +61,7 @@ cd frontend && npx ng lint && npm run format:check && npx ng test --watch=false 
 
 ## Ambiente e armadilhas conhecidas
 - Docker 29+: o Testcontainers precisa de `docker.api.version` (já fixado no `pom.xml`).
+- Tarefa `@Scheduled` nova leva `@SchedulerLock` (ShedLock): com várias instâncias da API, só uma roda.
 - Git Bash no Windows converte caminhos `/...` em argumentos: use `MSYS_NO_PATHCONV=1` ao chamar `docker run`/`docker exec` com caminhos Linux.
 - Dependências: após upgrade do Spring Boot, rode a varredura Trivy no JAR (`docs/ESTADO-ATUAL.md` §Vulnerabilidades) e revise `.trivyignore.yaml`.
 - Jackson 3: use `tools.jackson.databind.*` (o `com.fasterxml.jackson.databind` é da linha 2). As anotações (`com.fasterxml.jackson.annotation`) continuam iguais.

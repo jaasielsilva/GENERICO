@@ -6,6 +6,7 @@ import com.example.app.auth.throttle.LoginTentativaRepository;
 import com.example.app.auth.token.TokenAcaoRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,7 @@ public class HousekeepingJob {
     }
 
     @Scheduled(cron = "0 30 3 * * *")
+    @SchedulerLock(name = "housekeeping", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
     @Transactional
     public void limpar() {
         Instant now = Instant.now();
