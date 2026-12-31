@@ -21,9 +21,9 @@ public class LoggingEmailSender implements EmailSender {
     @Override
     public void send(String to, String subject, String body) {
         if (logBody) {
-            log.warn("[e-mail NAO enviado - sem SMTP] para={} assunto={}\n{}", to, subject, body);
+            log.warn("[e-mail NAO enviado - sem SMTP] para={} assunto={}\n{}", EmailMask.mask(to), subject, body);
         } else {
-            log.warn("[e-mail NAO enviado - sem SMTP configurado] para={} assunto={}", to, subject);
+            log.warn("[e-mail NAO enviado - sem SMTP configurado] para={} assunto={}", EmailMask.mask(to), subject);
         }
     }
 }

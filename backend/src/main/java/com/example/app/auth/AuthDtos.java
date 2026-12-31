@@ -1,5 +1,6 @@
 package com.example.app.auth;
 
+import com.example.app.shared.validation.MaxUtf8Bytes;
 import com.example.app.user.Papel;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.Email;
@@ -11,7 +12,10 @@ import java.util.List;
 /** Contratos de entrada e saida do modulo de autenticacao. */
 public final class AuthDtos {
 
-    /** Tamanho minimo da senha (NIST: comprimento importa mais que regras de composicao). 72 = limite de bytes do BCrypt. */
+    /**
+     * Tamanho minimo da senha (NIST: comprimento importa mais que regras de composicao). 72 = limite do BCrypt, que e
+     * em BYTES (UTF-8): por isso as senhas novas tambem passam por {@link MaxUtf8Bytes}.
+     */
     public static final int SENHA_MIN = 10;
     public static final int SENHA_MAX = 72;
 
@@ -22,7 +26,7 @@ public final class AuthDtos {
             @NotBlank @Size(max = 150) String nome,
             @NotBlank @Size(max = 150) String organizacao,
             @NotBlank @Email @Size(max = 255) String email,
-            @NotBlank @Size(min = SENHA_MIN, max = SENHA_MAX) String senha) {
+            @NotBlank @Size(min = SENHA_MIN, max = SENHA_MAX) @MaxUtf8Bytes(SENHA_MAX) String senha) {
     }
 
     public record LoginRequest(
@@ -47,18 +51,22 @@ public final class AuthDtos {
 
     public record ResetPasswordRequest(
             @NotBlank @Size(max = 200) String token,
-            @NotBlank @Size(min = SENHA_MIN, max = SENHA_MAX) String novaSenha) {
+            @NotBlank @Size(min = SENHA_MIN, max = SENHA_MAX) @MaxUtf8Bytes(SENHA_MAX) String novaSenha) {
     }
 
     public record ChangePasswordRequest(
             @NotBlank @Size(max = 200) String senhaAtual,
-            @NotBlank @Size(min = SENHA_MIN, max = SENHA_MAX) String novaSenha) {
+            @NotBlank @Size(min = SENHA_MIN, max = SENHA_MAX) @MaxUtf8Bytes(SENHA_MAX) String novaSenha) {
     }
 
     public record MfaEnableRequest(@NotBlank @Size(max = 20) String codigo) {
     }
 
     public record MfaDisableRequest(@NotBlank @Size(max = 200) String senha, @NotBlank @Size(max = 20) String codigo) {
+    }
+
+    /** Configurar o MFA exige a senha atual (reautenticacao). */
+    public record MfaSetupRequest(@NotBlank @Size(max = 200) String senha) {
     }
 
     public record MfaSetupResponse(String secret, String otpauthUri) {

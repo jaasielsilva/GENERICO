@@ -39,6 +39,9 @@ export class Security {
   protected readonly qrDataUrl = signal<string | null>(null);
   protected readonly recoveryCodes = signal<string[] | null>(null);
 
+  protected readonly setupForm = this.fb.nonNullable.group({
+    senha: ['', [Validators.required]],
+  });
   protected readonly enableForm = this.fb.nonNullable.group({
     codigo: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
   });
@@ -64,10 +67,15 @@ export class Security {
   protected readonly devicesError = signal<string | null>(null);
 
   protected startMfa(): void {
+    if (this.setupForm.invalid || this.mfaBusy()) {
+      this.setupForm.markAllAsTouched();
+      return;
+    }
     this.mfaBusy.set(true);
     this.mfaError.set(null);
-    this.auth.mfaSetup().subscribe({
+    this.auth.mfaSetup(this.setupForm.getRawValue().senha).subscribe({
       next: async (s) => {
+        this.setupForm.reset();
         this.setup.set(s);
         this.qrDataUrl.set(await QRCode.toDataURL(s.otpauthUri, { width: 200, margin: 1 }));
         this.mfaBusy.set(false);

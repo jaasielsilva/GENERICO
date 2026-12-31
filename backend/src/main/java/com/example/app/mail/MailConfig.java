@@ -20,6 +20,10 @@ public class MailConfig {
     @Bean
     @ConditionalOnMissingBean(EmailSender.class)
     EmailSender loggingEmailSender(AppProperties props) {
+        if (props.mail().required()) {
+            // Em producao (MAIL_REQUIRED=true) a aplicacao nao sobe sem SMTP: sem isso os links de conta somem calados.
+            throw new IllegalStateException("MAIL_REQUIRED=true, mas SPRING_MAIL_HOST nao foi definido");
+        }
         return new LoggingEmailSender(props);
     }
 }

@@ -12,6 +12,7 @@ app:
     access-minutes: 5
   refresh:
     days: 1
+    max-session-days: 30
     cookie-secure: false
     reuse-grace-seconds: 0
   throttle:
@@ -27,5 +28,6 @@ app:
   mail:
     from: teste@localhost
     log-body: false
+    required: false
   cors:
     allowed-origins: http://localhost:3000

@@ -90,7 +90,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
                 "email", email, "senha", PASSWORD))
                 .andExpect(status().isAccepted());
         ArgumentCaptor<String> token = ArgumentCaptor.forClass(String.class);
-        verify(mailer).sendVerification(eq(email), any(), token.capture());
+        verify(mailer).sendVerification(eq(email), token.capture());
         return token.getValue();
     }
 
@@ -302,7 +302,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
 
         postJson("/api/v1/auth/forgot-password", body("email", email)).andExpect(status().isAccepted());
         ArgumentCaptor<String> token = ArgumentCaptor.forClass(String.class);
-        verify(mailer).sendPasswordReset(eq(email), any(), token.capture());
+        verify(mailer).sendPasswordReset(eq(email), token.capture());
 
         postJson("/api/v1/auth/reset-password", body("token", token.getValue(), "novaSenha", "nova-senha-456"))
                 .andExpect(status().isOk());
@@ -320,7 +320,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
         postJson("/api/v1/auth/forgot-password", body("email", ghost))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.message").value("Se existir uma conta para este e-mail, enviamos as instrucoes."));
-        verify(mailer, never()).sendPasswordReset(eq(ghost), any(), any());
+        verify(mailer, never()).sendPasswordReset(eq(ghost), any());
     }
 
     @Test
@@ -351,7 +351,8 @@ class AuthIntegrationTest extends IntegrationTestBase {
     }
 
     private String enableMfa(String email, Tokens t) throws Exception {
-        mvc.perform(post("/api/v1/auth/mfa/setup").header("Authorization", "Bearer " + t.access()))
+        mvc.perform(post("/api/v1/auth/mfa/setup").header("Authorization", "Bearer " + t.access())
+                        .contentType(MediaType.APPLICATION_JSON).content(body("senha", PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.secret").isNotEmpty())
                 .andExpect(jsonPath("$.otpauthUri").value(containsString("otpauth://totp/")));
@@ -365,6 +366,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.codigos.length()").value(8))
                 .andReturn();
+        verify(mailer).sendSecurityNotice(eq(email), org.mockito.ArgumentMatchers.contains("ativada"));
         return json.readTree(r.getResponse().getContentAsString()).path("codigos").get(0).asText();
     }
 
@@ -423,7 +425,8 @@ class AuthIntegrationTest extends IntegrationTestBase {
 
         mvc.perform(post("/api/v1/auth/mfa/disable").header("Authorization", "Bearer " + t.access())
                         .contentType(MediaType.APPLICATION_JSON).content(body("senha", "errada-errada", "codigo", recovery)))
-                .andExpect(status().isUnauthorized());
+                // 400, nao 401: 401 faria o frontend achar que a sessao expirou e desconectar o usuario
+                .andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/auth/mfa/disable").header("Authorization", "Bearer " + t.access())
                         .contentType(MediaType.APPLICATION_JSON).content(body("senha", PASSWORD, "codigo", recovery)))
                 .andExpect(status().isOk());
@@ -507,5 +510,175 @@ class AuthIntegrationTest extends IntegrationTestBase {
     @Test
     void notasSemLoginRetorna401() throws Exception {
         mvc.perform(get("/api/v1/notas")).andExpect(status().isUnauthorized());
+    }
+
+    // ---------- fase 1 da auditoria: sessao, limite de tentativas, MFA, tenant, erros ----------
+
+    @Test
+    void sessaoNaoPassaDoLimiteAbsolutoMesmoComRefresh() throws Exception {
+        String email = registerAndVerify(email());
+        Tokens t = login(email, PASSWORD);
+        Long userId = usuarios.findByEmail(email).orElseThrow().getId();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sessao WHERE usuario_id = ? "
+                + "AND expira_absoluto_em BETWEEN DATEADD(DAY, 29, SYSUTCDATETIME()) AND DATEADD(DAY, 31, SYSUTCDATETIME())",
+                Integer.class, userId)).isEqualTo(1);
+
+        // Simula uma sessao com mais de 30 dias: o refresh nao renova mais e o access token deixa de valer.
+        jdbc.update("UPDATE sessao SET expira_absoluto_em = DATEADD(MINUTE, -1, SYSUTCDATETIME()) WHERE usuario_id = ?", userId);
+        refresh(t.refresh()).andExpect(status().isUnauthorized());
+        me(t.access()).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loginsParalelosNaoFuramOLimiteDeTentativas() throws Exception {
+        String email = registerAndVerify(email());
+        int total = 20;
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(10);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var futures = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+        for (int i = 0; i < total; i++) {
+            int n = i;
+            futures.add(pool.submit(() -> {
+                start.await();
+                return postJson("/api/v1/auth/login", body("email", email, "senha", "errada-" + n))
+                        .andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        int avaliadas = 0;
+        int bloqueadas = 0;
+        for (var f : futures) {
+            int status = f.get();
+            if (status == 401) avaliadas++;
+            if (status == 429) bloqueadas++;
+        }
+        pool.shutdown();
+
+        // So 5 tentativas chegam a conferir a senha; as outras sao barradas antes.
+        assertThat(avaliadas).isEqualTo(5);
+        assertThat(bloqueadas).isEqualTo(total - 5);
+    }
+
+    /**
+     * Pentest PT-A01: uma rajada de requisicoes sem login (esqueci a senha, reenviar verificacao) nao pode esgotar o
+     * pool de conexoes. Antes, cada uma segurava uma conexao e pedia outra para o limite de tentativas: com o pool
+     * cheio, todas esperavam 30 s e a API inteira parava.
+     */
+    @Test
+    void rajadaDeRequisicoesSemLoginNaoEsgotaOPoolDeConexoes() throws Exception {
+        String email = registerAndVerify(email());
+        Tokens t = login(email, PASSWORD);
+        int total = 40;
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(20);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var futures = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+        for (int i = 0; i < total; i++) {
+            String path = i % 2 == 0 ? "/api/v1/auth/forgot-password" : "/api/v1/auth/resend-verification";
+            String alvo = "rajada-" + i + "@exemplo.com";
+            futures.add(pool.submit(() -> {
+                start.await();
+                return postJson(path, body("email", alvo)).andReturn().getResponse().getStatus();
+            }));
+        }
+        long inicio = System.nanoTime();
+        start.countDown();
+        // Enquanto a rajada roda, outro usuario continua sendo atendido.
+        me(t.access()).andExpect(status().isOk());
+        long outroUsuarioMs = (System.nanoTime() - inicio) / 1_000_000;
+        var statuses = new java.util.ArrayList<Integer>();
+        for (var f : futures) {
+            statuses.add(f.get(20, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        long totalMs = (System.nanoTime() - inicio) / 1_000_000;
+        pool.shutdown();
+
+        assertThat(statuses).allMatch(s -> s == 202 || s == 429);
+        assertThat(outroUsuarioMs).isLessThan(5_000);
+        assertThat(totalMs).isLessThan(15_000);
+    }
+
+    @Test
+    void configurarMfaExigeASenhaAtual() throws Exception {
+        String email = registerAndVerify(email());
+        Tokens t = login(email, PASSWORD);
+
+        mvc.perform(post("/api/v1/auth/mfa/setup").header("Authorization", "Bearer " + t.access())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/auth/mfa/setup").header("Authorization", "Bearer " + t.access())
+                        .contentType(MediaType.APPLICATION_JSON).content(body("senha", "errada-errada")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Senha incorreta"));
+        assertThat(usuarios.findByEmail(email).orElseThrow().getMfaSegredo()).isNull();
+    }
+
+    @Test
+    void organizacaoSuspensaPerdeAcessoNaHora() throws Exception {
+        String email = registerAndVerify(email());
+        Tokens t = login(email, PASSWORD);
+        long tenantId = usuarios.findByEmail(email).orElseThrow().getTenantId();
+
+        jdbc.update("UPDATE tenant SET ativo = 0 WHERE id = ?", tenantId);
+
+        me(t.access()).andExpect(status().isUnauthorized());
+        refresh(t.refresh()).andExpect(status().isUnauthorized());
+        postJson("/api/v1/auth/login", body("email", email, "senha", PASSWORD))
+                .andExpect(status().isLocked())
+                .andExpect(jsonPath("$.message").value(containsString("suspenso")));
+
+        jdbc.update("UPDATE tenant SET ativo = 1 WHERE id = ?", tenantId);
+        login(email, PASSWORD);
+    }
+
+    @Test
+    void usuarioDesativadoPerdeAcessoNaHora() throws Exception {
+        String email = registerAndVerify(email());
+        Tokens t = login(email, PASSWORD);
+        jdbc.update("UPDATE usuario SET ativo = 0 WHERE email = ?", email);
+        me(t.access()).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminRebaixadoPerdeOAcessoDeAdminNaHora() throws Exception {
+        String email = registerAndVerify(email()); // quem cria a organizacao e ADMIN
+        Tokens t = login(email, PASSWORD);
+        mvc.perform(get("/api/v1/admin/auditoria").header("Authorization", "Bearer " + t.access()))
+                .andExpect(status().isOk());
+
+        jdbc.update("UPDATE usuario SET papel = 'USER' WHERE email = ?", email);
+        // O token antigo (papel ADMIN) deixa de valer; o renovado sai com o papel novo.
+        mvc.perform(get("/api/v1/admin/auditoria").header("Authorization", "Bearer " + t.access()))
+                .andExpect(status().isUnauthorized());
+        String novoAccess = com.jayway.jsonpath.JsonPath.read(
+                refresh(t.refresh()).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+                "$.accessToken");
+        mvc.perform(get("/api/v1/admin/auditoria").header("Authorization", "Bearer " + novoAccess))
+                .andExpect(status().isForbidden());
+        me(novoAccess).andExpect(status().isOk());
+    }
+
+    @Test
+    void senhaComMaisDe72BytesRetorna400EmVezDe500() throws Exception {
+        String senhaAcentuada = "ç".repeat(40); // 40 caracteres, 80 bytes em UTF-8
+        postJson("/api/v1/auth/register", body("nome", "X", "organizacao", "Org X", "email", email(), "senha", senhaAcentuada))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.violations[0].field").value("senha"));
+    }
+
+    @Test
+    void errosDoClienteNaoViram500() throws Exception {
+        Tokens t = login(registerAndVerify(email()), PASSWORD);
+        String auth = "Bearer " + t.access();
+
+        mvc.perform(get("/api/v1/rota-que-nao-existe").header("Authorization", auth))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("Recurso nao encontrado"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/notas")
+                        .header("Authorization", auth))
+                .andExpect(status().isMethodNotAllowed());
+        mvc.perform(get("/api/v1/notas/abc").header("Authorization", auth))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/notas").header("Authorization", auth)
+                        .contentType(MediaType.TEXT_PLAIN).content("x"))
+                .andExpect(status().isUnsupportedMediaType());
     }
 }

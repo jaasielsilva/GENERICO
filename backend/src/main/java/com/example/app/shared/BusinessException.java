@@ -32,6 +32,11 @@ public class BusinessException extends RuntimeException {
         return new BusinessException(HttpStatus.FORBIDDEN, message);
     }
 
+    /** 423: recurso existe, mas esta bloqueado (ex.: organizacao suspensa). */
+    public static BusinessException locked(String message) {
+        return new BusinessException(HttpStatus.LOCKED, message);
+    }
+
     public static BusinessException badRequest(String message) {
         return new BusinessException(HttpStatus.BAD_REQUEST, message);
     }

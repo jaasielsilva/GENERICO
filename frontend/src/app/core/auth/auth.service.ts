@@ -128,8 +128,9 @@ export class AuthService {
     return this.http.post<Message>(`${BASE}/auth/change-password`, { senhaAtual, novaSenha });
   }
 
-  mfaSetup(): Observable<MfaSetup> {
-    return this.http.post<MfaSetup>(`${BASE}/auth/mfa/setup`, {});
+  /** Configurar o MFA exige a senha atual (o servidor recusa sem ela). */
+  mfaSetup(senha: string): Observable<MfaSetup> {
+    return this.http.post<MfaSetup>(`${BASE}/auth/mfa/setup`, { senha });
   }
 
   mfaEnable(codigo: string): Observable<string[]> {

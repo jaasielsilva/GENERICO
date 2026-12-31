@@ -9,8 +9,16 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Grava eventos de seguranca em transacao propria: falhas (login errado, token reutilizado) ficam registradas
- * mesmo quando a requisicao termina em erro. Uma falha ao auditar NAO derruba a operacao, mas e logada como erro.
+ * Grava eventos de seguranca.
+ *
+ * <p>Com transacao aberta, o evento entra NELA (nunca abre uma segunda conexao: uma rajada de requisicoes nao
+ * esgota o pool, pentest PT-A01) e fica gravado junto com a operacao. Sem transacao, abre uma curta so para ele.
+ * Uma falha (senha errada, codigo invalido) quase sempre termina em excecao, entao audite a falha FORA de
+ * transacao, ou numa transacao que confirma mesmo com erro ({@code noRollbackFor}), senao o registro some
+ * junto com o rollback.
+ *
+ * <p>Sem transacao, um erro ao gravar NAO derruba a operacao (fica no log). Dentro de uma, o evento e confirmado
+ * junto com ela: se a auditoria nao grava, a operacao tambem nao.
  */
 @Service
 public class AuditService {
@@ -25,7 +33,7 @@ public class AuditService {
         this.repo = repo;
         this.request = request;
         this.tx = new TransactionTemplate(tm);
-        this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
     }
 
     public void sucesso(TipoEvento tipo, Long usuarioId, Long tenantId, String detalhe) {
