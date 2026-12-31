@@ -54,6 +54,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Metricas no formato do Prometheus (/actuator/prometheus, so na porta interna do perfil prod). -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
@@ -169,6 +174,12 @@
                 </executions>
             </plugin>
             <!-- Cobertura de testes: relatorio em target/site/jacoco e minimo exigido no mvn verify. -->
+            <!-- SBOM (CycloneDX): o Spring Boot ja configura o plugin (inventario das bibliotecas do JAR em
+                 target/classes/META-INF/sbom/application.cdx.json); declarar aqui so o ativa. O CI guarda o arquivo. -->
+            <plugin>
+                <groupId>org.cyclonedx</groupId>
+                <artifactId>cyclonedx-maven-plugin</artifactId>
+            </plugin>
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>

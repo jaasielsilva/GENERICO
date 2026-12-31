@@ -5,6 +5,7 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { MatIconRegistry } from '@angular/material/icon';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
@@ -17,5 +18,12 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([authInterceptor])),
     // Antes da primeira tela: tenta restaurar a sessao pelo cookie de refresh (o access token fica so em memoria).
     provideAppInitializer(() => inject(AuthService).restoreSession()),
+    // Icones: fonte Material Symbols servida pelo proprio site (angular.json -> styles), sem Google Fonts.
+    provideAppInitializer(() => {
+      inject(MatIconRegistry).setDefaultFontSetClass(
+        'material-symbols-outlined',
+        'mat-ligature-font',
+      );
+    }),
   ],
 };

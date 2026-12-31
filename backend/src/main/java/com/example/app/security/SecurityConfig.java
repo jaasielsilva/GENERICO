@@ -48,6 +48,13 @@ public class SecurityConfig {
     @Value("${springdoc.swagger-ui.enabled:false}")
     private boolean swaggerEnabled;
 
+    /**
+     * Porta interna do Actuator (perfil prod: 8081, nunca publicada nem repassada pelo nginx). As metricas do
+     * Prometheus so ficam abertas NESSA porta; na porta da API continuam exigindo login.
+     */
+    @Value("${management.server.port:-1}")
+    private int managementPort;
+
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, SessaoRepository sessoes,
                                     ObjectMapper mapper) throws Exception {
@@ -64,7 +71,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> {
                     a.requestMatchers(HttpMethod.POST, PUBLIC_POST).permitAll()
                      .requestMatchers(HttpMethod.GET, "/api/v1/auth/config").permitAll()
-                     .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll();
+                     .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
+                     .requestMatchers(req -> managementPort > 0 && req.getLocalPort() == managementPort
+                             && "/actuator/prometheus".equals(req.getRequestURI())).permitAll();
                     // Swagger: so acessivel quando explicitamente habilitado (nunca em producao) — SEC-001.
                     if (swaggerEnabled) {
                         a.requestMatchers(SWAGGER_PATHS).permitAll();

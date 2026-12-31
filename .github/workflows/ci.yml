@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+# Actions fixadas pelo SHA do commit (uma tag pode ser movida por quem invadir o repositorio da action).
+# O Dependabot (package-ecosystem: github-actions) atualiza o SHA e o comentario com a versao.
+
 # Um novo push no mesmo PR/branch cancela a execucao anterior (economiza minutos e evita resultado velho).
 concurrency:
   group: ci-${{ github.ref }}
@@ -18,14 +21,17 @@ concurrency:
 
 jobs:
   backend:
+    name: Backend (testes, cobertura, Trivy)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: "21"
@@ -36,11 +42,17 @@ jobs:
         run: ./mvnw -B verify
       - name: Relatorio de cobertura
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jacoco
           path: backend/target/site/jacoco
           if-no-files-found: ignore
+      # SBOM (CycloneDX) das bibliotecas do JAR: guarde junto de cada versao publicada.
+      - name: SBOM do backend
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom-backend
+          path: backend/target/classes/META-INF/sbom/application.cdx.json
       # Varre o JAR final (todas as bibliotecas, inclusive as transitivas gerenciadas pelo Spring Boot).
       # O pom.xml sozinho nao basta: as versoes vem do BOM do Boot.
       - name: Preparar JAR para varredura
@@ -49,20 +61,23 @@ jobs:
       - name: Vulnerabilidades no JAR (Trivy)
         run: |
           docker run --rm \
-            -v "${{ github.workspace }}/scan-jar:/jar:ro" \
-            -v "${{ github.workspace }}/.trivyignore.yaml:/ignore.yaml:ro" \
+            -v "$GITHUB_WORKSPACE/scan-jar:/jar:ro" \
+            -v "$GITHUB_WORKSPACE/.trivyignore.yaml:/ignore.yaml:ro" \
             aquasec/trivy:0.77.0 rootfs --no-progress --scanners vuln --severity HIGH,CRITICAL \
             --ignorefile /ignore.yaml --exit-code 1 /jar
 
   frontend:
+    name: Frontend (lint, testes, build)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "24"
           cache: npm
@@ -78,12 +93,21 @@ jobs:
         run: npx ng test --watch=false
       - name: Build de producao
         run: npx ng build --configuration production
+      - name: SBOM do frontend (so dependencias de producao)
+        run: npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --omit dev --output-file sbom-frontend.cdx.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom-frontend
+          path: frontend/sbom-frontend.cdx.json
 
   database-scripts:
+    name: Scripts do banco
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Scripts numerados e sem GO
         run: |
           bad=$(ls database/scripts | grep -vE '^[0-9]{3}_[a-z0-9_]+\.sql$' || true)
@@ -96,10 +120,13 @@ jobs:
             [ "$((10#$f))" -eq "$n" ] || { echo "Falta o script numero $n (encontrado $f)"; exit 1; }; n=$((n+1)); done
 
   docker-build:
+    name: Imagens Docker (Trivy)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Build das imagens
         run: |
           docker build -t app-backend ./backend
@@ -110,7 +137,47 @@ jobs:
             echo "=== $img ==="
             docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "${{ github.workspace }}/.trivyignore.yaml:/ignore.yaml:ro" \
+              -v "$GITHUB_WORKSPACE/.trivyignore.yaml:/ignore.yaml:ro" \
               aquasec/trivy:0.77.0 image --no-progress --scanners vuln --severity HIGH,CRITICAL \
               --ignore-unfixed --ignorefile /ignore.yaml --exit-code 1 "$img"
           done
+
+  # Segredos no historico inteiro do git (nao so no ultimo commit). Excecoes em .gitleaks.toml.
+  secrets:
+    name: Segredos (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Gitleaks
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" zricethezav/gitleaks:v8.30.1 \
+            git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+
+  # Analise estatica de seguranca (SAST): Java, TypeScript, Dockerfile, nginx, workflows.
+  # Bloqueia so achados de severidade ERROR; o relatorio completo (SARIF) fica como artefato.
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Semgrep (relatorio completo)
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" semgrep/semgrep:1.190.0 \
+            semgrep scan --config p/default --metrics off --sarif --output /src/semgrep.sarif
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: semgrep
+          path: semgrep.sarif
+          if-no-files-found: ignore
+      - name: Semgrep (falha com achado grave)
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" semgrep/semgrep:1.190.0 \
+            semgrep scan --config p/default --metrics off --severity ERROR --error

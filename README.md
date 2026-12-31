@@ -27,6 +27,14 @@ bash scripts/init-project.sh --package br.com.minhaempresa.produto --artifact pr
 
 Depois, atualize a seção Produto em `CLAUDE.md` e preencha `docs/product/PRD.md`.
 
+## Produção num servidor (VPS)
+
+1. No servidor, clone o projeto, copie `.env.example` para `.env` e preencha tudo, inclusive `APP_BASE_URL` (o endereço HTTPS público), o SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`) e senhas novas.
+2. Coloque o certificado em `infrastructure/https/certs/` (`fullchain.pem` e `privkey.pem`, por exemplo do Let's Encrypt).
+3. Suba: `docker compose -f docker-compose.prod.yml up -d --build`.
+
+Só o nginx publica portas (80 redireciona para 443). Banco e API ficam na rede interna do Docker. A API roda no perfil `prod`, e o nginx e a API rodam sem root, com sistema de arquivos somente leitura. As métricas do Prometheus ficam em `http://backend:8081/actuator/prometheus`, só na rede interna. Para backup, agende `scripts/backup-db.sh` no cron e copie a pasta `backups/` para fora do servidor. Atrás de um balanceador ou CDN, configure `set_real_ip_from` no `frontend/nginx/https.conf` (instruções no arquivo).
+
 ## Verificações de desenvolvimento
 
 ```bash
@@ -37,6 +45,8 @@ cd frontend && npx ng build
 ```
 
 Os testes de integração do backend precisam de Docker e executam contra SQL Server.
+
+O CI também procura segredos no histórico (Gitleaks, exceções em `.gitleaks.toml`), roda análise estática (Semgrep), varre o JAR e as imagens (Trivy) e guarda o SBOM (CycloneDX) do backend e do frontend. Para barrar segredo antes do commit na sua máquina: `pre-commit install` (configuração em `.pre-commit-config.yaml`).
 
 ## Documentação
 
