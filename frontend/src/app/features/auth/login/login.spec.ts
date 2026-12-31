@@ -35,7 +35,9 @@ describe('Login', () => {
 
     http.expectNone('/api/v1/auth/login');
     // A validacao e nativa do navegador (balao "Preencha este campo"), igual ao SaaS Monitor.
-    expect(el.querySelector<HTMLInputElement>('input[type=email]')!.validity.valueMissing).toBe(true);
+    expect(el.querySelector<HTMLInputElement>('input[type=email]')!.validity.valueMissing).toBe(
+      true,
+    );
   });
 
   it('so mostra "Criar conta" quando o cadastro esta habilitado no servidor', async () => {
@@ -59,7 +61,10 @@ describe('Login', () => {
 
     http
       .expectOne('/api/v1/auth/login')
-      .flush({ status: 401, message: 'Credenciais invalidas' }, { status: 401, statusText: 'Unauthorized' });
+      .flush(
+        { status: 401, message: 'Credenciais invalidas' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
     await fixture.whenStable();
 
     expect(el.querySelector('[role=alert]')?.textContent).toContain('Credenciais invalidas');
@@ -91,7 +96,10 @@ describe('Login', () => {
     el.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
     http
       .expectOne('/api/v1/auth/login')
-      .flush({ status: 403, message: 'Confirme seu e-mail antes de entrar' }, { status: 403, statusText: 'Forbidden' });
+      .flush(
+        { status: 403, message: 'Confirme seu e-mail antes de entrar' },
+        { status: 403, statusText: 'Forbidden' },
+      );
     await fixture.whenStable();
 
     expect(el.textContent).toContain('Confirme seu e-mail antes de entrar');

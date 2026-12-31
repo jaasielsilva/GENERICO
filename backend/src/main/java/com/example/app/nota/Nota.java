@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import com.example.app.tenant.TenantScopedEntity;
 
 import java.time.Instant;
@@ -32,6 +33,11 @@ public class Nota extends TenantScopedEntity {
 
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
+
+    /** Lock otimista: duas edicoes simultaneas da mesma linha -> a segunda falha (409) em vez de sobrescrever. */
+    @Version
+    @Column(nullable = false)
+    private long versao;
 
     protected Nota() {
     }

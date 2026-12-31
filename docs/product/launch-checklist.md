@@ -28,7 +28,7 @@ Legenda: ✅ a casca já entrega · 🔧 você precisa configurar no seu ambient
 
 ## Multi-tenancy (se o produto for SaaS)
 - ✅ Isolamento automático por tenant com testes negativos (módulo `nota/` como exemplo)
-- ⬜ Fluxo de criação de tenants e convite de usuários (hoje o auto-cadastro cai no tenant padrão)
+- ⬜ Fluxo de criação de tenants e convite de usuários (hoje cada auto-cadastro cria um tenant novo; não há convite)
 - ⬜ Teste de isolamento para **cada** módulo novo
 
 ## Operação

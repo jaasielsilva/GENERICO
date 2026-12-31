@@ -11,7 +11,12 @@
           <dt>Nome</dt>
           <dd>{{ user.nome }}</dd>
           <dt>E-mail</dt>
-          <dd>{{ user.email }} @if (user.emailVerificado) { <mat-icon class="ok" aria-label="verificado">verified</mat-icon> }</dd>
+          <dd>
+            {{ user.email }}
+            @if (user.emailVerificado) {
+              <mat-icon class="ok" aria-label="verificado">verified</mat-icon>
+            }
+          </dd>
           <dt>Perfil</dt>
           <dd>{{ user.papel === 'ADMIN' ? 'Administrador' : 'Usuário' }}</dd>
         </dl>
@@ -23,28 +28,42 @@
     <mat-card-header>
       <mat-card-title>Verificação em duas etapas (MFA)</mat-card-title>
       <mat-card-subtitle>
-        {{ auth.user()?.mfaAtivo ? 'Ativada' : 'Desativada' }} · aplicativo autenticador (Google Authenticator, Microsoft
-        Authenticator, Authy…)
+        {{ auth.user()?.mfaAtivo ? 'Ativada' : 'Desativada' }} · aplicativo autenticador (Google
+        Authenticator, Microsoft Authenticator, Authy…)
       </mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
       @if (recoveryCodes(); as codes) {
         <div class="form-success" role="status">
-          <strong>MFA ativado!</strong> Guarde estes códigos de recuperação em um lugar seguro. Cada um vale uma vez e
-          <strong>não serão mostrados de novo</strong>.
+          <strong>MFA ativado!</strong> Guarde estes códigos de recuperação em um lugar seguro. Cada
+          um vale uma vez e <strong>não serão mostrados de novo</strong>.
         </div>
         <ul class="security__codes">
           @for (code of codes; track code) {
             <li>{{ code }}</li>
           }
         </ul>
-        <button mat-flat-button type="button" (click)="dismissRecoveryCodes()">Já guardei os códigos</button>
+        <button mat-flat-button type="button" (click)="dismissRecoveryCodes()">
+          Já guardei os códigos
+        </button>
       } @else if (auth.user()?.mfaAtivo) {
-        <form class="form-stack security__form" [formGroup]="disableForm" (ngSubmit)="disableMfa()" novalidate>
-          <p class="hint">Para desativar, confirme sua senha e um código do aplicativo (ou de recuperação).</p>
+        <form
+          class="form-stack security__form"
+          [formGroup]="disableForm"
+          (ngSubmit)="disableMfa()"
+          novalidate
+        >
+          <p class="hint">
+            Para desativar, confirme sua senha e um código do aplicativo (ou de recuperação).
+          </p>
           <mat-form-field appearance="outline">
             <mat-label>Senha</mat-label>
-            <input matInput type="password" formControlName="senha" autocomplete="current-password" />
+            <input
+              matInput
+              type="password"
+              formControlName="senha"
+              autocomplete="current-password"
+            />
             <mat-error>Informe a senha</mat-error>
           </mat-form-field>
           <mat-form-field appearance="outline">
@@ -63,12 +82,25 @@
           @if (qrDataUrl(); as qr) {
             <img [src]="qr" width="200" height="200" alt="QR code para configurar o MFA" />
           }
-          <p class="hint">Chave manual: <code>{{ s.secret }}</code></p>
-          <form class="form-stack security__form" [formGroup]="enableForm" (ngSubmit)="enableMfa()" novalidate>
+          <p class="hint">
+            Chave manual: <code>{{ s.secret }}</code>
+          </p>
+          <form
+            class="form-stack security__form"
+            [formGroup]="enableForm"
+            (ngSubmit)="enableMfa()"
+            novalidate
+          >
             <p>2. Digite o código de 6 dígitos que o aplicativo mostrar para confirmar.</p>
             <mat-form-field appearance="outline">
               <mat-label>Código de 6 dígitos</mat-label>
-              <input matInput formControlName="codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
+              <input
+                matInput
+                formControlName="codigo"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="one-time-code"
+              />
               <mat-error>Informe os 6 dígitos</mat-error>
             </mat-form-field>
             @if (mfaError(); as message) {
@@ -81,11 +113,19 @@
           </form>
         </div>
       } @else {
-        <p>Adicione uma segunda camada de proteção: além da senha, será pedido um código do seu celular.</p>
+        <p>
+          Adicione uma segunda camada de proteção: além da senha, será pedido um código do seu
+          celular.
+        </p>
         <form class="form-stack" [formGroup]="setupForm" (ngSubmit)="startMfa()">
           <mat-form-field appearance="outline">
             <mat-label>Confirme sua senha</mat-label>
-            <input matInput type="password" formControlName="senha" autocomplete="current-password" />
+            <input
+              matInput
+              type="password"
+              formControlName="senha"
+              autocomplete="current-password"
+            />
             <mat-error>Informe a senha</mat-error>
           </mat-form-field>
           @if (mfaError(); as message) {
@@ -103,10 +143,20 @@
       <mat-card-subtitle>Os outros dispositivos serão desconectados.</mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
-      <form class="form-stack security__form" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+      <form
+        class="form-stack security__form"
+        [formGroup]="passwordForm"
+        (ngSubmit)="changePassword()"
+        novalidate
+      >
         <mat-form-field appearance="outline">
           <mat-label>Senha atual</mat-label>
-          <input matInput type="password" formControlName="senhaAtual" autocomplete="current-password" />
+          <input
+            matInput
+            type="password"
+            formControlName="senhaAtual"
+            autocomplete="current-password"
+          />
           <mat-error>Informe a senha atual</mat-error>
         </mat-form-field>
         <mat-form-field appearance="outline">
@@ -138,13 +188,17 @@
   <mat-card appearance="outlined">
     <mat-card-header>
       <mat-card-title>Dispositivos</mat-card-title>
-      <mat-card-subtitle>Encerra sua sessão em todos os navegadores e aparelhos, inclusive este.</mat-card-subtitle>
+      <mat-card-subtitle
+        >Encerra sua sessão em todos os navegadores e aparelhos, inclusive este.</mat-card-subtitle
+      >
     </mat-card-header>
     <mat-card-content>
       @if (devicesError(); as message) {
         <p class="form-error" role="alert">{{ message }}</p>
       }
-      <button mat-stroked-button type="button" (click)="logoutAll()">Sair de todos os dispositivos</button>
+      <button mat-stroked-button type="button" (click)="logoutAll()">
+        Sair de todos os dispositivos
+      </button>
     </mat-card-content>
   </mat-card>
 </div>

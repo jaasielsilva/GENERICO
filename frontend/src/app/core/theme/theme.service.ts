@@ -29,7 +29,9 @@ export class ThemeService {
     } catch {
       /* ignorado */
     }
-    return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
   }
 
   private apply(mode: ThemeMode): void {

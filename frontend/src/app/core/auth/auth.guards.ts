@@ -16,3 +16,12 @@ export const authGuard: CanActivateFn = (_route, state) => {
 export const guestGuard: CanActivateFn = () => {
   return inject(AuthService).hasSession() ? inject(Router).createUrlTree(['/']) : true;
 };
+
+/**
+ * So para ADMIN (UX: esconde a tela de quem nao pode usa-la). A autorizacao real e do backend
+ * (SecurityConfig + @PreAuthorize). Use junto com authGuard: canActivate: [authGuard, adminGuard].
+ */
+export const adminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isAdmin() ? true : inject(Router).createUrlTree(['/inicio']);
+};

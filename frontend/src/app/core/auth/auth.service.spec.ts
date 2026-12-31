@@ -4,11 +4,23 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from './auth.service';
 
-const USER = { id: 1, nome: 'Maria', email: 'a@b.com', papel: 'USER', tenantId: 1, emailVerificado: true, mfaAtivo: false };
+const USER = {
+  id: 1,
+  nome: 'Maria',
+  email: 'a@b.com',
+  papel: 'USER',
+  tenantId: 1,
+  emailVerificado: true,
+  mfaAtivo: false,
+};
 
 function setup() {
   TestBed.configureTestingModule({
-    providers: [provideRouter([{ path: 'login', children: [] }]), provideHttpClient(), provideHttpClientTesting()],
+    providers: [
+      provideRouter([{ path: 'login', children: [] }]),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+    ],
   });
   return { service: TestBed.inject(AuthService), http: TestBed.inject(HttpTestingController) };
 }
@@ -24,7 +36,9 @@ describe('AuthService', () => {
     let result: unknown;
     service.login({ email: 'a@b.com', senha: 'x' }).subscribe((r) => (result = r));
 
-    http.expectOne('/api/v1/auth/login').flush({ accessToken: 'tok', tokenType: 'Bearer', expiresInSeconds: 60 });
+    http
+      .expectOne('/api/v1/auth/login')
+      .flush({ accessToken: 'tok', tokenType: 'Bearer', expiresInSeconds: 60 });
     http.expectOne('/api/v1/auth/me').flush(USER);
 
     expect(result).toEqual({ status: 'done' });
@@ -66,7 +80,9 @@ describe('AuthService', () => {
     const { service, http } = setup();
     const done = service.restoreSession();
 
-    http.expectOne('/api/v1/auth/refresh').flush({ accessToken: 'novo', tokenType: 'Bearer', expiresInSeconds: 60 });
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ accessToken: 'novo', tokenType: 'Bearer', expiresInSeconds: 60 });
     // o carregamento do usuario so ocorre depois da renovacao: aguarda a proxima requisicao
     await Promise.resolve();
     http.expectOne('/api/v1/auth/me').flush(USER);
@@ -94,7 +110,9 @@ describe('AuthService', () => {
     service.refresh().subscribe((t) => tokens.push(t));
     service.refresh().subscribe((t) => tokens.push(t));
 
-    http.expectOne('/api/v1/auth/refresh').flush({ accessToken: 'unico', tokenType: 'Bearer', expiresInSeconds: 60 });
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ accessToken: 'unico', tokenType: 'Bearer', expiresInSeconds: 60 });
 
     expect(tokens).toEqual(['unico', 'unico']);
     http.verify();
@@ -103,7 +121,9 @@ describe('AuthService', () => {
   it('logout avisa o servidor, limpa tudo e volta ao login', () => {
     const { service, http } = setup();
     service.login({ email: 'a@b.com', senha: 'x' }).subscribe();
-    http.expectOne('/api/v1/auth/login').flush({ accessToken: 'tok', tokenType: 'Bearer', expiresInSeconds: 60 });
+    http
+      .expectOne('/api/v1/auth/login')
+      .flush({ accessToken: 'tok', tokenType: 'Bearer', expiresInSeconds: 60 });
     http.expectOne('/api/v1/auth/me').flush(USER);
 
     service.logout();

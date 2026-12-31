@@ -22,15 +22,15 @@ database/scripts/        scripts SQL numerados (NNN_descricao.sql) - fonte da ve
 database/post/grants.sql permissões do usuário de runtime (roda a cada apply.sh)
 database/apply.sh        aplica scripts uma vez cada, valida checksum, cria o usuário de runtime
 docs/                    ESTADO-ATUAL.md, product/ (PRD, checklist), adr/ (decisões)
-scripts/init-project.ps1 renomeia a casca para um produto novo
+scripts/init-project.sh  renomeia a casca para um produto novo (init-project.ps1 no Windows)
 ```
 
 ## Comandos
 ```bash
 cp .env.example .env && docker compose up --build   # tudo: banco, API :8080, frontend :3000, Mailpit :8025
-cd backend  && mvn verify                           # build + testes (integração exige Docker)
+cd backend  && ./mvnw verify                        # build + testes + ArchUnit + cobertura mínima (integração exige Docker)
 cd frontend && npm start                            # dev em :4200 com proxy /api -> :8080
-cd frontend && npx ng test --watch=false && npx ng build
+cd frontend && npx ng lint && npm run format:check && npx ng test --watch=false && npx ng build
 ```
 
 ## Regras do projeto
@@ -47,8 +47,9 @@ cd frontend && npx ng test --watch=false && npx ng build
     `ThrottleService` grava em transação própria e **recusa ser chamado com transação aberta** (`IllegalStateException`): dentro de uma, cada requisição seguraria 2 conexões e uma rajada esgotaria o pool (pentest PT-A01). Método que usa o limite não é `@Transactional`: limite primeiro, BCrypt fora de transação, trabalho num `TransactionTemplate` depois (veja `AccountService`). `AuditService` entra na transação aberta (sucesso gravado junto com a operação); a falha audite fora de transação, senão some no rollback.
     Em endpoint autenticado, senha ou código errado responde **400**, nunca 401: o frontend trata 401 como sessão expirada e desconecta o usuário.
 11. Todo código novo de regra de negócio vem com teste. Teste negativo (sem permissão, entrada inválida, outro tenant) vale tanto quanto o caminho feliz.
-12. Decisão arquitetural relevante vira ADR em `docs/adr/`. Atualize `docs/ESTADO-ATUAL.md` quando o estado mudar.
-13. O app roda no banco com o usuário `app_runtime` (sem DDL; sem UPDATE/DELETE na auditoria). Mudou permissão? Edite `database/post/grants.sql`.
+12. As regras 5, 7 e o isolamento de `UsuarioRepository` são verificadas por `ArchitectureTest` (ArchUnit) no build. Se falhar, corrija o código; não afrouxe a regra sem ADR. Listagem que pode crescer devolve `PageResponse` (veja `nota/`). Tabela editável tem `versao` + `@Version`.
+13. Decisão arquitetural relevante vira ADR em `docs/adr/`. Atualize `docs/ESTADO-ATUAL.md` quando o estado mudar.
+14. O app roda no banco com o usuário `app_runtime` (sem DDL; sem UPDATE/DELETE na auditoria). Mudou permissão? Edite `database/post/grants.sql`.
 
 ## Frontend
 - Tela nova: pasta em `features/<nome>`, rota em `app.routes.ts` (filhos do `Shell`), item em `core/navigation/nav-items.ts`.

@@ -13,5 +13,5 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Início', icon: 'home', route: '/inicio' },
   { label: 'Segurança', icon: 'security', route: '/seguranca' },
-  // Exemplo: { label: 'Usuários', icon: 'group', route: '/usuarios', roles: ['ADMIN'] },
+  // Exemplo: { label: 'Usuários', icon: 'group', route: '/usuarios', roles: ['ADMIN'] } + rota com canActivate: [adminGuard],
 ];

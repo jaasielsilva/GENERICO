@@ -21,7 +21,8 @@ As portas publicadas pelo Docker ficam limitadas a `127.0.0.1`. Esse ambiente é
 ## Criar um produto
 
 ```powershell
-.\scripts\init-project.ps1 -Package br.com.minhaempresa.produto -ArtifactId produto
+bash scripts/init-project.sh --package br.com.minhaempresa.produto --artifact produto --nome "Meu Produto"
+# Windows: .\scripts\init-project.ps1 -Package br.com.minhaempresa.produto -ArtifactId produto -Nome "Meu Produto"
 ```
 
 Depois, atualize a seção Produto em `CLAUDE.md` e preencha `docs/product/PRD.md`.
@@ -29,7 +30,8 @@ Depois, atualize a seção Produto em `CLAUDE.md` e preencha `docs/product/PRD.m
 ## Verificações de desenvolvimento
 
 ```bash
-cd backend && mvn verify
+cd backend && ./mvnw verify
+cd frontend && npx ng lint && npm run format:check
 cd frontend && npx ng test --watch=false
 cd frontend && npx ng build
 ```

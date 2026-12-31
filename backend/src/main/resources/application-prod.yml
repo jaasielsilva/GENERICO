@@ -1,0 +1,26 @@
+# Perfil de producao: ative com SPRING_PROFILES_ACTIVE=prod.
+# So endurece padroes; segredos e enderecos continuam vindo de variaveis de ambiente.
+server:
+  # Atras de nginx/load balancer: IP real e esquema (https) vindos de X-Forwarded-* de proxies confiaveis.
+  # Restrinja TOMCAT_INTERNAL_PROXIES ao range do seu proxy.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:native}
+
+app:
+  refresh:
+    cookie-secure: true
+  mail:
+    # Sem SMTP a API nao sobe: os links de conta nao podem sumir calados.
+    required: ${MAIL_REQUIRED:true}
+    log-body: false
+
+springdoc:
+  swagger-ui:
+    enabled: false
+  api-docs:
+    enabled: false
+
+logging:
+  structured:
+    format:
+      # Logs em JSON (ECS) no console: prontos para Loki/ELK/Datadog, com correlationId no MDC.
+      console: ecs

@@ -85,6 +85,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Dados invalidos", List.of());
     }
 
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> staleUpdate(Exception ex) {
+        return build(HttpStatus.CONFLICT, "O registro foi alterado por outra pessoa. Recarregue e tente de novo.", List.of());
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> conflict(DataIntegrityViolationException ex) {
         // O detalhe (constraint, SQL) fica so no log.

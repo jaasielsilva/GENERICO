@@ -11,13 +11,7 @@ import { passwordsMatch } from '../../../shared/password-match';
 
 @Component({
   selector: 'app-register',
-  imports: [
-    ReactiveFormsModule,
-    RouterLink,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    AuthPage,
-  ],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatProgressSpinnerModule, AuthPage],
   templateUrl: './register.html',
 })
 export class Register {
@@ -34,7 +28,14 @@ export class Register {
       nome: ['', [Validators.required, Validators.maxLength(150)]],
       organizacao: ['', [Validators.required, Validators.maxLength(150)]],
       email: ['', [Validators.required, Validators.email]],
-      senha: ['', [Validators.required, Validators.minLength(PASSWORD_MIN), Validators.maxLength(PASSWORD_MAX)]],
+      senha: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(PASSWORD_MIN),
+          Validators.maxLength(PASSWORD_MAX),
+        ],
+      ],
       confirmar: ['', [Validators.required]],
     },
     { validators: passwordsMatch('senha') },

@@ -57,7 +57,14 @@ export class Security {
   protected readonly passwordForm = this.fb.nonNullable.group(
     {
       senhaAtual: ['', [Validators.required]],
-      novaSenha: ['', [Validators.required, Validators.minLength(PASSWORD_MIN), Validators.maxLength(PASSWORD_MAX)]],
+      novaSenha: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(PASSWORD_MIN),
+          Validators.maxLength(PASSWORD_MAX),
+        ],
+      ],
       confirmar: ['', [Validators.required]],
     },
     { validators: passwordsMatch('novaSenha') },

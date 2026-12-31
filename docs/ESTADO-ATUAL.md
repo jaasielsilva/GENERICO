@@ -202,9 +202,11 @@ Obrigatórias no backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥ 
 | `AuthServiceTest` | 7 | regras de cadastro/login com dependências simuladas |
 | `TotpServiceTest` | 7 | vetores da RFC 6238, janela, replay, Base32, URI `otpauth` |
 | `SecretCipherTest` | 4 | AES-GCM, IV aleatório, adulteração, chave inválida |
-| `AuthIntegrationTest` | 24 | fluxos completos em SQL Server real (§5) |
+| `AuthIntegrationTest` | 31 | fluxos completos em SQL Server real (§5), incluindo 20 logins em paralelo, sessão com limite absoluto e organização suspensa |
+| `ArchitectureTest` | 5 | regras do `CLAUDE.md` (controller sem repositório nem transação, entidade de negócio com tenant, sem `EntityManager.find`, `UsuarioRepository` só em auth/user) |
+| `AccountMailerTest` / `HousekeepingJobIntegrationTest` | 3 / 1 | token no fragmento do link, aviso de segurança, máscara de e-mail; limpeza diária preserva a auditoria |
 | `RegistrationDisabledIntegrationTest` | 1 | cadastro desligado |
-| Frontend (5 arquivos) | 24 | serviço de autenticação, interceptor (renovação única em 401), guards, login (MFA, reenvio), cadastro |
+| Frontend (6 arquivos) | 28 | serviço de autenticação, interceptor (renovação única em 401), guards (inclusive `adminGuard`), login (MFA, reenvio), cadastro, token do link de e-mail |
 
 O banco de teste é criado a partir dos **scripts reais** e o Hibernate roda com `validate`: se uma entidade divergir do SQL, os testes falham.
 
@@ -255,7 +257,7 @@ Resultado: **0 HIGH/CRITICAL** no JAR e em `npm audit` (inclusive dependências 
 - O redirecionamento HTTP→HTTPS do override assume a porta 443 (produção); localmente acesse `https://localhost:8443` direto.
 
 **Produto/funcional**
-- Sem criação de tenants nem convite de usuários (auto-cadastro cai no tenant padrão).
+- Sem criação de tenants pelo administrador nem convite de usuários (cada auto-cadastro cria um tenant novo).
 - Sem tela administrativa (auditoria só pela API); sem gestão de usuários/papéis pela interface (promoção a `ADMIN` é por SQL).
 - Papéis fixos `USER`/`ADMIN` (sem permissões granulares).
 - Jobs/tarefas assíncronas **não** carregam tenant automaticamente (devem receber e definir o `TenantContext`).
@@ -283,10 +285,10 @@ Resultado: **0 HIGH/CRITICAL** no JAR e em `npm audit` (inclusive dependências 
 ```bash
 cp .env.example .env            # troque DB_PASSWORD, APP_DB_PASSWORD, JWT_SECRET, MFA_ENCRYPTION_KEY
 docker compose up --build       # app :3000 · API :8080 · e-mails de teste :8025
-cd backend  && mvn verify                  # 51 testes (exige Docker)
-cd frontend && npx ng test --watch=false   # 24 testes
+cd backend  && ./mvnw verify               # 67 testes + ArchUnit + JaCoCo >= 80% (exige Docker)
+cd frontend && npx ng test --watch=false   # 28 testes
 ```
-Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preencha `CLAUDE.md` e `docs/product/PRD.md`, remova o módulo `nota/` e siga o `launch-checklist.md`.
+Novo produto: `scripts/init-project.sh` (ou `.ps1`) renomeia pacote, artefato e nome do produto; depois preencha `CLAUDE.md` e `docs/product/PRD.md`, remova o módulo `nota/` e siga o `launch-checklist.md`.
 
 ---
 
@@ -310,7 +312,7 @@ frontend/           Angular (core/, layout/, features/, shared/) + nginx (nginx/
 database/           scripts/ (000–008), post/grants.sql, apply.sh, README.md
 docs/               ESTADO-ATUAL.md (este), adr/ (0001–0003), product/ (PRD, checklist de lançamento)
 infrastructure/https/  gerador de certificado autoassinado (teste local)
-scripts/            init-project.ps1
+scripts/            init-project.sh, init-project.ps1
 .github/            workflows/ci.yml, dependabot.yml
 docker-compose.yml · docker-compose.https.yml · .env.example · .trivyignore.yaml · CLAUDE.md · README.md
 ```
