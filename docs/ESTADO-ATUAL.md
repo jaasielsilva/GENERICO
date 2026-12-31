@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Projeto** | Casca genérica de produto (template para novos produtos) |
-| **Data de referência** | 2026-10-17 |
+| **Data de referência** | 2026-12-30 |
 | **Versão do documento** | 1.1 |
-| **Referência no código** | branch `main`, correção `8e3839f`; documentação revisada em `0b71a6e` |
+| **Referência no código** | branch `fix/fase-0-seguranca` (Spring Boot 4.2.1, Angular 22.3) |
 | **Escopo** | Backend (Spring Boot), frontend (Angular), banco (SQL Server), infraestrutura (Docker/CI) e segurança |
 
 > Atualizado após as correções da auditoria. O CI do commit `0b71a6e` passou nos quatro jobs, incluindo testes e build do backend e frontend, validação dos scripts SQL, build das imagens e varreduras de vulnerabilidades. A migration `009` foi aplicada no banco descartável do CI; ainda deve ser validada em homologação com dados existentes antes de produção.
@@ -50,16 +50,16 @@ A casca é um projeto-base para novos produtos. Inclui autenticação, multi-ten
 | Camada | Tecnologia | Versão |
 |---|---|---|
 | Linguagem | Java (Temurin) | 21 |
-| Framework | Spring Boot | 3.5.16 |
-| Web / Segurança | Spring Framework / Spring Security | 6.2.19 / 6.5.11 |
-| Persistência | Hibernate / Spring Data JPA | 6.6.53 |
-| Banco | SQL Server | 2022 (driver `mssql-jdbc` 12.10.2.jre11) |
-| JWT | jjwt | 0.12.6 |
-| Servidor embutido / JSON | Tomcat / Jackson | 10.1.60 / 2.21.7 |
-| API docs | springdoc-openapi | 2.8.9 |
-| Frontend | Angular / Angular Material | 22.2.x / 22.2.2 (Material 3) |
+| Framework | Spring Boot | 4.2.1 |
+| Web / Segurança | Spring Framework / Spring Security | 7.1.1 / 7.2.1 |
+| Persistência | Hibernate / Spring Data JPA | 7.4.18 |
+| Banco | SQL Server | 2022 (driver `mssql-jdbc` 13.6.3.jre11) |
+| JWT | jjwt | 0.13.0 |
+| Servidor embutido / JSON | Tomcat / Jackson | 11.0.30 / 3.1.9 |
+| API docs | springdoc-openapi | 3.3.1 |
+| Frontend | Angular / Angular Material | 22.3.4 / 22.3.6 (Material 3) |
 | Linguagem frontend | TypeScript (modo estrito) | 6.0 |
-| Testes | JUnit 5, Mockito, Testcontainers 1.21.3 / Vitest 5 | — |
+| Testes | JUnit 6, Mockito, Testcontainers 2.0.5 / Vitest 5 | — |
 | Infra | Docker Compose, nginx 1.31-alpine, Mailpit 1.21, GitHub Actions, Trivy | — |
 
 ---
@@ -196,7 +196,7 @@ Obrigatórias no backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥ 
 ### 10.1 Testes automatizados
 | Suíte | Testes | Cobre |
 |---|---|---|
-| `JwtServiceTest` | 7 | emissão/validação, adulteração, expiração, emissor, tipo access×mfa |
+| `JwtServiceTest` | 8 | emissão/validação, adulteração, expiração, emissor, tipo access×mfa, token comprimido recusado |
 | `AuthServiceTest` | 7 | regras de cadastro/login com dependências simuladas |
 | `TotpServiceTest` | 7 | vetores da RFC 6238, janela, replay, Base32, URI `otpauth` |
 | `SecretCipherTest` | 4 | AES-GCM, IV aleatório, adulteração, chave inválida |
@@ -215,18 +215,21 @@ O banco de teste é criado a partir dos **scripts reais** e o Hibernate roda com
 
 ---
 
-## 11. Vulnerabilidades (varredura de 2026-10-10, Trivy 0.58.0)
+## 11. Vulnerabilidades (varredura de 2026-12-30, Trivy 0.77.0)
 
-Comandos reproduzíveis estão no `CLAUDE.md`/CI. Resultado final: **0 HIGH/CRITICAL** em JAR, imagens (backend, frontend) e `package-lock.json`, **exceto** as 3 exceções abaixo, registradas em `.trivyignore.yaml` com justificativa e **validade até 2027-01-10** (depois disso o CI volta a falhar, forçando reavaliação).
+Resultado: **0 HIGH/CRITICAL** no JAR e em `npm audit` (inclusive dependências de desenvolvimento), com **1 exceção** registrada em `.trivyignore.yaml`, válida até **2027-03-31**. As imagens são varridas no CI (as correções do sistema vêm do `apt/apk upgrade` na construção).
 
-**O que a varredura encontrou e foi corrigido**
-- `mssql-jdbc` 12.6.4 → 12.10.2.jre11; Spring Boot 3.3.5 → 3.5.16; Jackson → 2.21.7; Tomcat → 10.1.60; micrometer/Spring atualizados pela BOM do Boot.
-- Imagem do nginx desatualizada (43 achados) → `nginx:1.31-alpine` + `apk upgrade`; backend: `apt upgrade` + remoção do binário `pebble` não usado.
+**O que mudou em 2026-12-30**
+- Spring Boot 3.5.16 (sem suporte) → **4.2.1**: corrige as CVEs do Spring (CVE-2026-59313, -59282, -47889, -47884, -47890), do Actuator (CVE-2026-59414) e do Tomcat (CVE-2026-118028). As 3 exceções antigas saíram.
+- Frontend: Angular 22.3 e lockfile regenerado; corrige parse5, zod, vite e demais apontados pelo `npm audit`.
 - Observação: a varredura só do `pom.xml` **não** enxerga as versões gerenciadas pelo Spring Boot; por isso o CI varre o **JAR final**.
 
-**Exceções aceitas (3)**
+**Exceção aceita (1)**
 | CVE | Motivo |
 |---|---|
+| CVE-2026-142242 (`jjwt-impl` 0.13.0) | Sem versão corrigida. Descompressão sem limite em JWE: o `JwtService` recusa tokens comprimidos e JWE, e o jjwt só descomprime depois de validar a assinatura. Teste `tokenComprimidoEhRejeitadoMesmoComAssinaturaValida` |
+
+---|---|
 | CVE-2025-59250 (`mssql-jdbc`) | **Falso positivo**: usamos exatamente a versão corrigida (`12.10.2.jre11`); o Trivy lê a versão sem o sufixo |
 | CVE-2026-47884 (`spring-webmvc`, crítica) | Só afeta `XsltView`; a API só devolve JSON. Correção só existe no Spring Framework 7 (Boot 4) |
 | CVE-2026-47890 (`spring-webmvc`, crítica) | Só afeta SSE com *view fragments*; a API não usa SSE nem views. Idem |
@@ -278,7 +281,7 @@ Comandos reproduzíveis estão no `CLAUDE.md`/CI. Resultado final: **0 HIGH/CRIT
 ```bash
 cp .env.example .env            # troque DB_PASSWORD, APP_DB_PASSWORD, JWT_SECRET, MFA_ENCRYPTION_KEY
 docker compose up --build       # app :3000 · API :8080 · e-mails de teste :8025
-cd backend  && mvn verify                  # 50 testes (exige Docker)
+cd backend  && mvn verify                  # 51 testes (exige Docker)
 cd frontend && npx ng test --watch=false   # 24 testes
 ```
 Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preencha `CLAUDE.md` e `docs/product/PRD.md`, remova o módulo `nota/` e siga o `launch-checklist.md`.
@@ -288,7 +291,7 @@ Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preenc
 ## 15. Próximos passos recomendados (ordem sugerida)
 
 1. Ligar a proteção de branch no GitHub exigindo CI verde; atualizar a versão fixa do Trivy no `ci.yml` periodicamente.
-2. Planejar a migração para **Spring Boot 4** (remove as exceções do §11).
+2. ~~Planejar a migração para **Spring Boot 4**~~ feita em 2026-12-30; avaliar Java 25 LTS.
 3. Testar o MFA com um aplicativo real e o fluxo de e-mail com SMTP real.
 4. Decidir, por produto: cadastro aberto × convite; MFA obrigatório para `ADMIN`; criação de tenants.
 5. Telas administrativas (usuários, papéis, auditoria) e testes do frontend restantes.

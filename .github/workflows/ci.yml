@@ -11,9 +11,15 @@ on:
 permissions:
   contents: read
 
+# Um novo push no mesmo PR/branch cancela a execucao anterior (economiza minutos e evita resultado velho).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: backend
@@ -31,23 +37,24 @@ jobs:
       # O pom.xml sozinho nao basta: as versoes vem do BOM do Boot.
       - name: Preparar JAR para varredura
         run: mkdir -p ../scan-jar && cp target/app.jar ../scan-jar/
-      # Trivy pelo contêiner oficial, na mesma versão validada localmente (determinístico; sem depender de instalador).
+      # Trivy pelo contêiner oficial, versão fixa (determinístico; sem depender de instalador). Atualize junto com o Dependabot.
       - name: Vulnerabilidades no JAR (Trivy)
         run: |
           docker run --rm \
             -v "${{ github.workspace }}/scan-jar:/jar:ro" \
             -v "${{ github.workspace }}/.trivyignore.yaml:/ignore.yaml:ro" \
-            aquasec/trivy:0.58.0 rootfs --no-progress --scanners vuln --severity HIGH,CRITICAL \
+            aquasec/trivy:0.77.0 rootfs --no-progress --scanners vuln --severity HIGH,CRITICAL \
             --ignorefile /ignore.yaml --exit-code 1 /jar
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "24"
           cache: npm
@@ -62,6 +69,7 @@ jobs:
 
   database-scripts:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Scripts numerados e sem GO
@@ -77,6 +85,7 @@ jobs:
 
   docker-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Build das imagens
@@ -90,6 +99,6 @@ jobs:
             docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
               -v "${{ github.workspace }}/.trivyignore.yaml:/ignore.yaml:ro" \
-              aquasec/trivy:0.58.0 image --no-progress --scanners vuln --severity HIGH,CRITICAL \
+              aquasec/trivy:0.77.0 image --no-progress --scanners vuln --severity HIGH,CRITICAL \
               --ignore-unfixed --ignorefile /ignore.yaml --exit-code 1 "$img"
           done

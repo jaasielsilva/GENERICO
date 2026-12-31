@@ -3,7 +3,13 @@ package com.example.app.security;
 import com.example.app.TestProps;
 import com.example.app.config.AppProperties;
 import com.example.app.user.Papel;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
 
 import java.util.UUID;
 
@@ -72,5 +78,25 @@ class JwtServiceTest {
         assertThat(jwt.parseAccess(mfa)).isEmpty();
         assertThat(jwt.parseMfaToken(access)).isEmpty();
         assertThat(jwt.parseMfaToken(mfa)).contains(42L);
+    }
+
+    @Test
+    void tokenComprimidoEhRejeitadoMesmoComAssinaturaValida() {
+        // Mesmo assinado com a chave certa, payload comprimido (cabecalho "zip") nao e aceito: a API nunca emite isso.
+        JwtService jwt = service(SECRET, "app", 5);
+        String comprimido = Jwts.builder()
+                .issuer("app")
+                .subject("42")
+                .claim("typ", "access")
+                .claim("email", "a@b.com")
+                .claim("papel", "USER")
+                .claim("tid", 7L)
+                .claim("sid", UUID.randomUUID().toString())
+                .expiration(Date.from(Instant.now().plusSeconds(300)))
+                .compressWith(Jwts.ZIP.DEF)
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+
+        assertThat(jwt.parseAccess(comprimido)).isEmpty();
     }
 }

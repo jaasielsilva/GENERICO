@@ -98,6 +98,10 @@ public class JwtService {
             Claims claims = Jwts.parser()
                     .verifyWith(key)
                     .requireIssuer(props.issuer())
+                    // Esta API so emite JWS sem compressao: recusa tokens comprimidos e JWE (criptografados).
+                    // Fecha o caminho da CVE-2026-142242 (descompressao sem limite) e qualquer surpresa futura.
+                    .zip().clear().and()
+                    .enc().clear().and()
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
